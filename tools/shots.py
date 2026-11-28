@@ -4,10 +4,10 @@ from playwright.async_api import async_playwright
 W,H,pre=int(sys.argv[1]),int(sys.argv[2]),sys.argv[3]; specs=sys.argv[4:]
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle'])
+        b=await p.chromium.launch(executable_path=__import__('os').environ.get('CHROME') or None,args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle'])
         pg=await b.new_page(viewport={'width':W,'height':H},device_scale_factor=1)
         pg.on('pageerror',lambda e:print('PAGEERR',e)); pg.on('console',lambda m:print('c:',m.text[:600]) if m.type in('error','warning') else None)
-        await pg.goto('file:///home/claude/isu/dist/index.html?test=1')
+        await pg.goto('file://'+str(__import__('pathlib').Path(__file__).resolve().parent.parent/'dist'/'index.html')+'?test=1')
         try: await pg.wait_for_function('window.__isu && window.__isu.last',timeout=120000)
         except Exception as e: print('boot timeout',e); await pg.screenshot(path=pre+'_boot.png'); await b.close(); return
         await pg.wait_for_timeout(500)

@@ -20,5 +20,5 @@ html = html.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js);
 mkdirSync(new URL('dist/assets', import.meta.url), { recursive: true });
 cpSync(new URL('assets/animation', import.meta.url), new URL('dist/assets/animation', import.meta.url), { recursive: true });
 writeFileSync(new URL('dist/artifact.html', import.meta.url), html);                       // fragment for Artifact publishing
-writeFileSync(new URL('dist/index.html', import.meta.url), '<!doctype html>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + html);
+writeFileSync(new URL('dist/index.html', import.meta.url), '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + html);
 console.log('dist/index.html', (html.length / 1048576).toFixed(2), 'MB');

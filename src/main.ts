@@ -4,7 +4,10 @@ import { World, Textures } from './scene/world';
 import { Story, Inputs, ITEMS } from './story/story';
 import { Hud } from './ui/hud';
 import { A } from './art/assets.generated';
-import { CardData, DEFAULT_CARD, CardImages, loadCardImages, loadFonts, makeCanvas, drawFront, drawBack, CARD_W, CARD_H } from './art/cardArt';
+import { DEFAULT_CARD, CardImages, loadCardImages, loadFonts, makeCanvas, drawFront, drawBack, CARD_W, CARD_H } from './art/cardArt';
+import { Editor, Sides } from './ui/editor';
+import { HeroBar } from './ui/herobar';
+import { toast } from './ui/toast';
 import { clamp } from './engine/math';
 import { FrameSequence, pickSet, SeqState } from './hero/sequence';
 
@@ -22,59 +25,30 @@ const setProgress = (v: number) => { const b = document.getElementById('ldBar');
 const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 const idle = () => new Promise<void>(r => setTimeout(r, 0));
 
+/** scroll to a representative moment of a section (the story is one long scroll) */
+export function goTo(k: string) {
+  const tops: Record<string, number> = {};
+  for (const id of SECTION_IDS) { const el = document.getElementById(id); if (el) tops[id] = el.getBoundingClientRect().top + scrollY; }
+  const vh = innerHeight, h = (id: string) => document.getElementById(id)?.offsetHeight ?? 0;
+  const y = k === 'top' ? 0 : k === 'details' ? tops.details : k === 'final' ? tops.final + (h('final') - vh) * 0.9
+    : k === 'reveal' ? tops.reveal + h('reveal') * 0.98
+    : k === 'editor' ? tops.frontback + (h('frontback') - vh) * 0.6      // where the editor panel is open
+    : tops[k] + 2;
+  scrollTo({ top: Math.max(0, y), behavior: reducedMQ.matches ? 'auto' : k === 'editor' ? 'auto' : 'smooth' });
+  if (k === 'editor') { let n = 0; const t = setInterval(() => { const f = document.getElementById('f-name'); if ((f && getComputedStyle(document.getElementById('editor')!).visibility === 'visible') || ++n > 30) { clearInterval(t); f?.focus({ preventScroll: true }); } }, 60); }
+}
+
 function wireStatic() {
   for (const [id, key] of [['brandSeal', 'cardSeal'], ['footSeal', 'cardSeal'], ['dSeal', 'lan_seal'], ['dFlame', 'lan_flame'], ['dOrn', 'lan_ornament'], ['dWord', 'lan_wordmark'], ['dWord2', 'lan_wordmark']] as const) {
     const el = document.getElementById(id) as HTMLImageElement | null; if (el) el.src = A[key];
   }
-  document.querySelectorAll<HTMLElement>('[data-go]').forEach(b => b.addEventListener('click', e => {
-    e.preventDefault(); const k = b.dataset.go!;
-    const tops: Record<string, number> = {};
-    for (const id of SECTION_IDS) { const el = document.getElementById(id); if (el) tops[id] = el.getBoundingClientRect().top + scrollY; }
-    const vh = innerHeight;
-    // land on a representative moment of each section
-    const y = k === 'top' ? 0 : k === 'details' ? tops.details : k === 'final' ? tops.final + (document.getElementById('final')!.offsetHeight - vh) * 0.9
-      : k === 'reveal' ? tops.reveal + document.getElementById('reveal')!.offsetHeight * 0.98 : tops[k] + 2;
-    scrollTo({ top: Math.max(0, y), behavior: reducedMQ.matches ? 'auto' : 'smooth' });
-  }));
+  document.querySelectorAll<HTMLElement>('[data-go]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); goTo(b.dataset.go!); }));
 }
 
-function fallback(im: CardImages) {
-  document.documentElement.classList.add('no-webgl');
-  const fr = $<HTMLCanvasElement>('fbFront'), bk = $<HTMLCanvasElement>('fbBack');
-  for (const [c, fn] of [[fr, drawFront], [bk, drawBack]] as const) { c.width = CARD_W; c.height = CARD_H; (fn as typeof drawFront)(c.getContext('2d')!, im, DEFAULT_CARD); }
-  for (const [id, key] of [['fbSeal', 'lan_seal'], ['fbWord', 'lan_wordmark'], ['fbFlame', 'lan_flame']] as const) (document.getElementById(id) as HTMLImageElement).src = A[key];
-  $('fallback').hidden = false; $('loader').classList.add('done');
-}
-
-class Editor {
-  data: CardData = { ...DEFAULT_CARD }; dirty = false;
-  constructor(private im: CardImages, private front: HTMLCanvasElement, private back: HTMLCanvasElement, private fx: CanvasRenderingContext2D, private bx: CanvasRenderingContext2D, private onChange: () => void) {
-    const map: [string, keyof CardData][] = [['f-name', 'name'], ['f-number', 'number'], ['f-college', 'college'], ['f-contact', 'contact'], ['f-contactNo', 'contactNo'], ['f-address', 'address'], ['f-birth', 'birth']];
-    for (const [id, key] of map) {
-      const el = $<HTMLInputElement>(id);
-      el.addEventListener('input', () => { (this.data as any)[key] = el.value || (DEFAULT_CARD as any)[key]; this.dirty = true; });
-    }
-    $<HTMLInputElement>('f-photo').addEventListener('change', async e => {
-      const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
-      const url = URL.createObjectURL(f); try { this.data.photo = await loadImg(url); this.dirty = true; } catch { /* ignore bad files */ } finally { setTimeout(() => URL.revokeObjectURL(url), 2000); }
-    });
-    $('edReset').addEventListener('click', () => {
-      this.data = { ...DEFAULT_CARD }; this.dirty = true;
-      for (const [id] of map) $<HTMLInputElement>(id).value = ''; $<HTMLInputElement>('f-photo').value = '';
-    });
-    const ed = $('editor'), tg = $('edToggle');
-    if (matchMedia('(max-width: 700px)').matches) { ed.classList.add('collapsed'); tg.textContent = 'Show'; tg.setAttribute('aria-expanded', 'false'); }   // keep both cards visible on phones
-    tg.addEventListener('click', () => { const c = ed.classList.toggle('collapsed'); tg.textContent = c ? 'Show' : 'Hide'; tg.setAttribute('aria-expanded', String(!c)); });
-    // keyboard focus inside the editor should not scroll the story
-    ed.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-  }
-  redraw() { drawFront(this.fx, this.im, this.data); drawBack(this.bx, this.im, this.data); this.dirty = false; this.onChange(); }
-}
-
-function buildDetails(frontC: HTMLCanvasElement, backC: HTMLCanvasElement) {
-  for (const [id, src, side] of [['mFront', frontC, 0], ['mBack', backC, 1]] as const) {
-    const host = $(id), cv = host.querySelector('canvas') as HTMLCanvasElement; cv.getContext('2d')!.drawImage(src, 0, 0, cv.width, cv.height);
-    host.querySelectorAll('.bx').forEach(n => n.remove());
+/** design-details sheet: the highlight boxes are built once; the mini cards are repainted only when their side changes */
+function buildDetailBoxes() {
+  for (const [id, side] of [['mFront', 0], ['mBack', 1]] as const) {
+    const host = $(id); host.querySelectorAll('.bx').forEach(n => n.remove());
     for (const it of ITEMS) if (it.side === side) {
       const b = document.createElement('div'); b.className = 'bx'; b.title = it.title;
       b.style.cssText = `left:${(it.rect[0] / CARD_W * 100).toFixed(2)}%;top:${(it.rect[1] / CARD_H * 100).toFixed(2)}%;width:${(it.rect[2] / CARD_W * 100).toFixed(2)}%;height:${(it.rect[3] / CARD_H * 100).toFixed(2)}%`;
@@ -82,11 +56,17 @@ function buildDetails(frontC: HTMLCanvasElement, backC: HTMLCanvasElement) {
     }
   }
 }
+function paintDetails(frontC: HTMLCanvasElement, backC: HTMLCanvasElement, s: Sides) {
+  for (const [id, src, on] of [['mFront', frontC, s.front], ['mBack', backC, s.back]] as const) {
+    if (!on) continue; const cv = $(id).querySelector('canvas') as HTMLCanvasElement; const x = cv.getContext('2d'); if (x) { x.clearRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0, cv.width, cv.height); }
+  }
+}
 
 const hasWebGL2 = () => { try { const x = document.createElement('canvas').getContext('webgl2'); if (!x) return false; x.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } };
 
 // The 3D engine (lanyard tour -> finale) is created lazily; the hero never touches it.
 interface Gfx { g: GL; world: World; story: Story; tFront: WebGLTexture; tBack: WebGLTexture }
+type GlState = 'idle' | 'booting' | 'ready' | 'lost' | 'failed';
 
 async function boot() {
   wireStatic();
@@ -94,9 +74,14 @@ async function boot() {
   setProgress(0.05);
   let sm = scrollY;                                   // smoothed scroll position
   const sections: Inputs['sections'] = {};
-  const measure = () => { for (const id of SECTION_IDS) { const el = document.getElementById(id); if (!el) continue; const r = el.getBoundingClientRect(); sections[id] = { top: r.top + scrollY, h: r.height }; } };
+  let docH = 1;
+  const measure = () => { for (const id of SECTION_IDS) { const el = document.getElementById(id); if (!el) continue; const r = el.getBoundingClientRect(); sections[id] = { top: r.top + scrollY, h: r.height }; } docH = document.documentElement.scrollHeight; };
   const hud = new Hud();
   root.classList.toggle('reduced', reducedMQ.matches);
+
+  // ---- scroll progress (a transform on one fixed element: no layout work)
+  const pfill = document.getElementById('pbarFill') as HTMLElement | null; let lastPb = -1;
+  const setPb = (y: number) => { const v = clamp(y / Math.max(1, docH - innerHeight)); if (pfill && Math.abs(v - lastPb) > 0.0005) { lastPb = v; pfill.style.transform = `scaleX(${v.toFixed(4)})`; } };
 
   // ---- hero image sequence (starts first: it is the only thing the first screen needs)
   let vw = innerWidth, vh = innerHeight;
@@ -106,9 +91,10 @@ async function boot() {
   let seqStarted = false;
   const startSeq = () => { if (seqStarted || reducedMQ.matches) return; seqStarted = true; seq.start(pickSet(vw, vh, devicePixelRatio || 1, lowEnd)); };
   measure();
+  const heroBar = new HeroBar(reducedMQ, () => goTo('reveal'));
 
   // ---- loader: gone once the first frame is on screen (or the static fallback has taken over)
-  let loaderDone = false, loaderTimer = 0, glState: 'idle' | 'booting' | 'ready' | 'failed' = 'idle', gfx: Gfx | null = null, glOn = false;
+  let loaderDone = false, loaderTimer = 0, glState: GlState = 'idle', gfx: Gfx | null = null, glOn = false, glEpoch = 0, lostTimer = 0, fallbackOn = false;
   const finishLoader = () => {
     if (loaderDone) return;
     const heroOk = !inGL() && (reducedMQ.matches || seqState === 'ready' || seqState === 'failed');
@@ -121,40 +107,70 @@ async function boot() {
   // ---- 2D card art (details sheet + editor + 3D textures all draw from these canvases)
   await loadFonts(); setProgress(0.3);
   const im = await loadCardImages(); setProgress(0.5);
-  if (!hasWebGL2()) { console.warn('WebGL 2 unavailable'); fallback(im); return; }
+  if (im.failed.length) toast('Some card artwork could not be loaded (' + im.failed.join(', ') + '). The card is shown without it.');
   const scale = mobile ? 1.25 : 2;
   const F = makeCanvas(scale), B = makeCanvas(scale);
   drawFront(F.x, im, DEFAULT_CARD); drawBack(B.x, im, DEFAULT_CARD);
-  buildDetails(F.c, B.c);
-  const ed = new Editor(im, F.c, B.c, F.x, B.x, () => { if (gfx) { gfx.g.updateTex(gfx.tFront, F.c); gfx.g.updateTex(gfx.tBack, B.c); } buildDetails(F.c, B.c); });
+  buildDetailBoxes(); paintDetails(F.c, B.c, { front: true, back: true });
+
+  // flat 2D preview used when WebGL is unavailable (it mirrors the same canvases the editor draws)
+  const fbF = $<HTMLCanvasElement>('fbFront'), fbB = $<HTMLCanvasElement>('fbBack');
+  const paintFlat = (s: Sides) => { if (!fallbackOn) return; for (const [c, src, on] of [[fbF, F.c, s.front], [fbB, B.c, s.back]] as const) if (on) { const x = c.getContext('2d'); if (x) { x.clearRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height); } } };
+  const ed = new Editor(im, F.x, B.x, sides => {
+    if (gfx && glState === 'ready') { try { if (sides.front) gfx.g.updateTex(gfx.tFront, F.c); if (sides.back) gfx.g.updateTex(gfx.tBack, B.c); } catch (e) { console.warn('texture update failed', e); } }
+    paintDetails(F.c, B.c, sides); paintFlat(sides);
+  });
   setProgress(0.8);
+  (window as any).__isu = { sections, hud, seq, last: null, gfx: null, editor: ed, state: () => ({ gl: glState, fallback: fallbackOn }) };   // also read by tools/test_hero.py
+
+  /** No 3D: show the flat page, and move the editor next to the cards so the ID can still be customised. */
+  const enterFallback = (why: string) => {
+    if (fallbackOn) return; fallbackOn = true; glEpoch++; clearTimeout(lostTimer); console.warn('flat fallback:', why);
+    seq.destroy(); heroBar.stop(); root.classList.add('no-webgl'); root.classList.remove('gl-on');
+    for (const c of [fbF, fbB]) { c.width = CARD_W; c.height = CARD_H; }
+    for (const [id, key] of [['fbSeal', 'lan_seal'], ['fbWord', 'lan_wordmark'], ['fbFlame', 'lan_flame']] as const) (document.getElementById(id) as HTMLImageElement).src = A[key];
+    $('fbEditor').appendChild($('editor')); ed.setCollapsed(false);
+    paintFlat({ front: true, back: true });
+    $('fallback').hidden = false; $('loader').classList.add('done'); root.classList.add('ready'); scrollTo(0, 0); setPb(0);
+    addEventListener('scroll', () => setPb(scrollY), { passive: true });
+  };
+  if (!hasWebGL2()) { enterFallback('WebGL 2 unavailable'); return; }
 
   // ---- 3D engine, created on demand
   const canvas = $<HTMLCanvasElement>('gl');
-  let quality = TEST ? 1 : (mobile ? 0.8 : 1), cw = 0, ch = 0, dpr = Math.min(devicePixelRatio || 1, 2);
+  let quality = TEST ? 1 : (mobile ? 0.8 : 1), cw = 0, ch = 0, dpr = Math.min(devicePixelRatio || 1, lowEnd ? 1.5 : 2);
   const resizeGL = () => {
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, lowEnd ? 1.5 : 2);     // low-end GPUs never fill a 2x canvas
     const w = Math.max(2, Math.round(vw * dpr * quality)), h = Math.max(2, Math.round(vh * dpr * quality));
     if (w !== cw || h !== ch) { cw = w; ch = h; canvas.width = w; canvas.height = h; }
   };
+  // Context loss is recoverable: keep the page, show the last hero frame, rebuild the GPU resources when the browser restores the context.
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); if (fallbackOn) return;
+    glEpoch++; glState = 'lost'; gfx = null; (window as any).__isu.gfx = null; setGL(false);
+    toast('The graphics driver was interrupted. Restoring the 3D view…', 8000);
+    clearTimeout(lostTimer); lostTimer = window.setTimeout(() => { if (glState === 'lost') { toast('The 3D view could not be restored, so the flat version is shown.'); enterFallback('context not restored'); } }, 8000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (glState !== 'lost') return; clearTimeout(lostTimer); glState = 'idle'; toast('3D view restored.', 2500); wake();   // run() boots a fresh engine on the next frame
+  });
   const bootGL = async () => {
-    if (glState !== 'idle') return; glState = 'booting';
+    if (glState !== 'idle') return; glState = 'booting'; const my = ++glEpoch, stale = () => my !== glEpoch;
     try {
       resizeGL();
       const g = new GL(canvas);
-      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); location.reload(); });
-      const tFront = g.tex(F.c), tBack = g.tex(B.c); await idle();
+      const tFront = g.tex(F.c), tBack = g.tex(B.c); await idle(); if (stale()) return;
       const names = ['base', 'values', 'flame', 'ornament', 'seal', 'wordmark', 'clip'] as const;
-      const imgs = await Promise.all(names.map(n => loadImg(A['lan_' + n])));
+      const imgs = await Promise.all(names.map(n => loadImg(A['lan_' + n]))); if (stale()) return;
       const T: Record<string, WebGLTexture> = {};
-      for (let k = 0; k < names.length; k++) { T[names[k]] = g.tex(imgs[k], { maxSize: mobile ? 2048 : 4096 }); await idle(); }   // one texture per task keeps the page responsive
+      for (let k = 0; k < names.length; k++) { T[names[k]] = g.tex(imgs[k], { maxSize: mobile ? 2048 : 4096 }); await idle(); if (stale()) return; }   // one texture per task keeps the page responsive
       const tex: Textures = { front: tFront, back: tBack, base: T.base, vals: T.values, flame: T.flame, orn: T.ornament, seal: T.seal, word: T.wordmark, clip: T.clip };
-      const world = new World(g, mobile); await idle();
+      const world = new World(g, mobile); await idle(); if (stale()) return;
       world.setTextures(tex);
       hud.world = world; gfx = { g, world, story: new Story(), tFront, tBack };
       glState = 'ready'; (window as any).__isu.gfx = gfx;
       finishLoader(); wake();
-    } catch (e) { console.error(e); glState = 'failed'; fallback(im); scrollTo(0, 0); }
+    } catch (e) { if (stale()) return; console.error(e); glState = 'failed'; toast('The 3D view could not start on this device, so the flat version is shown.'); enterFallback('3D boot failed'); }
   };
 
   // ---- layout / input
@@ -162,7 +178,7 @@ async function boot() {
   addEventListener('resize', onResize); addEventListener('orientationchange', () => setTimeout(onResize, 200));
   new ResizeObserver(() => { measure(); wake(); }).observe(document.body);
   document.fonts.ready.then(() => { measure(); wake(); });
-  reducedMQ.addEventListener?.('change', () => { root.classList.toggle('reduced', reducedMQ.matches); startSeq(); setTimeout(onResize, 50); });
+  reducedMQ.addEventListener?.('change', () => { root.classList.toggle('reduced', reducedMQ.matches); if (reducedMQ.matches) heroBar.stop(); startSeq(); setTimeout(onResize, 50); });
   let mt: [number, number] = [0, 0], ms: [number, number] = [0, 0];
   addEventListener('pointermove', e => { if (!glOn) return; mt = [(e.clientX / vw) * 2 - 1, -((e.clientY / vh) * 2 - 1)]; wake(); }, { passive: true });
   document.addEventListener('pointerleave', () => { mt = [0, 0]; });
@@ -170,9 +186,10 @@ async function boot() {
 
   // ---- loop: event-driven in the hero (one rAF per scroll change), continuous only while the 3D scenes are live
   let last = performance.now(), time = 0, slow = 0, fast = 0, raf = 0, heroP = -1;
-  const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const wake = () => { if (!raf && !fallbackOn) raf = requestAnimationFrame(tick); };
   const setGL = (on: boolean) => { if (on !== glOn) { glOn = on; root.classList.toggle('gl-on', on); } };
   const run = (now: number, forced?: { sy: number; time: number }): boolean => {
+    if (fallbackOn) return false;
     const dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
     const reduced = reducedMQ.matches;
     const target = forced ? forced.sy : scrollY;
@@ -181,12 +198,14 @@ async function boot() {
     const lan = sections.lanyard, rev = sections.reveal;
     if (!lan || !rev) return false;
     const p = clamp((sm - rev.top) / Math.max(1, rev.h));
+    setPb(sm);
     // warm the 3D engine up as the toss finishes (or at once when the page opens further down)
     if (glState === 'idle' && (p > 0.55 || sm >= lan.top - vh * 0.5)) void bootGL();
 
     if (sm < lan.top || glState !== 'ready') {
       // ------------------------------------------------ HERO: image sequence, no WebGL
       setGL(false);
+      heroBar.update(sm < lan.top, p);
       // jumped past the hero before the 3D engine is ready: bring the loader back if it takes a while
       if (loaderDone && inGL() && glState !== 'ready' && !loaderTimer) loaderTimer = window.setTimeout(() => { loaderTimer = 0; if (inGL() && glState !== 'ready') { loaderDone = false; $('loader').classList.remove('done'); } }, 700);
       const hp = reduced ? (p < 0.4 ? 0 : 1) : p;                  // reduced motion: title, then the finished presentation
@@ -196,6 +215,7 @@ async function boot() {
       return sm !== target;
     }
     // ------------------------------------------------ 3D scenes (lanyard tour -> finale)
+    heroBar.update(false, 1);
     time = forced ? forced.time : time + dt;
     const { g, world, story } = gfx!;
     ms = [ms[0] + (mt[0] - ms[0]) * (1 - Math.exp(-dt * 5)), ms[1] + (mt[1] - ms[1]) * (1 - Math.exp(-dt * 5))];
@@ -217,14 +237,18 @@ async function boot() {
     void g;
     return true;
   };
-  const tick = (now: number) => { raf = 0; if (run(now) && !TEST) wake(); };
-  (window as any).__isu = { run: (sy: number, t = 1) => run(performance.now(), { sy, time: t }), sections, hud, seq, size: () => [cw, ch], quality: (q: number) => { quality = q; resizeGL(); }, last: null, gfx: null };
+  let frameErrs = 0;
+  const tick = (now: number) => { raf = 0; try { if (run(now) && !TEST) wake(); } catch (e) { if (frameErrs++ < 3) console.error('frame error', e); if (!TEST) wake(); } };   // one bad frame must not stop the loop
+  Object.assign((window as any).__isu, { run: (sy: number, t = 1) => run(performance.now(), { sy, time: t }), size: () => [cw, ch], quality: (q: number) => { quality = q; resizeGL(); } });
 
   await nextFrame(); run(performance.now());
   setProgress(1);
   // never hold the page hostage: the first frame has 9 s (see FrameSequence), then the static image takes over
   const poll = () => { finishLoader(); if (!loaderDone) setTimeout(poll, 400); }; poll();
-  void ed;
 }
 
-boot().catch(err => { console.error(err); document.getElementById('loader')?.classList.add('done'); document.documentElement.classList.add('seq-fail'); });
+boot().catch(err => {
+  console.error(err);
+  document.getElementById('loader')?.classList.add('done'); document.documentElement.classList.add('seq-fail');
+  toast('Something went wrong while starting the page. Showing the static view; reloading may help.', 12000);
+});

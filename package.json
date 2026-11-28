@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node build.mjs",
     "serve": "node -e \"const http=require('http'),fs=require('fs'),path=require('path');http.createServer((q,r)=>{let f=path.join('dist',q.url.split('?')[0]);if(f.endsWith('/')||!path.extname(f))f=path.join('dist','index.html');fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}r.writeHead(200,{'Content-Type':{'.html':'text/html','.webp':'image/webp','.js':'text/javascript'}[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(8000,()=>console.log('http://localhost:8000'))\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "python3 tools/run_tests.py",
+    "check": "npm run typecheck && npm run build && npm test"
   },
   "keywords": [
     "threejs",
