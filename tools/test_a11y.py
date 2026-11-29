@@ -37,6 +37,13 @@ async def main():
         await pg.click('#hbPlay'); await pg.wait_for_timeout(1200); R.ok('replay restarts from the top', 0<await pg.evaluate('scrollY')<H-300, str(await pg.evaluate('scrollY')))
         R.ok('progress bar moves', await pg.evaluate("document.getElementById('pbarFill').style.transform")!='scaleX(0)', await pg.evaluate("document.getElementById('pbarFill').style.transform"))
         await pg.evaluate("scrollTo(0,0)"); await pg.wait_for_timeout(500)
+        # regression: Pause must work with the Space key (it used to pause, then the click resumed)
+        await pg.evaluate("scrollTo(0,0)"); await pg.wait_for_timeout(300)
+        await pg.focus('#hbPlay'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(900)
+        await pg.keyboard.press('Space'); await pg.wait_for_timeout(300); ya=await pg.evaluate('scrollY'); await pg.wait_for_timeout(800)
+        R.ok('Space on the Pause button really pauses', abs(await pg.evaluate('scrollY')-ya)<3 and await pg.inner_text('#hbPlay')=='Resume')
+        await pg.keyboard.press('Space'); await pg.wait_for_timeout(300); await pg.keyboard.press('Space'); await pg.wait_for_timeout(200)
+        await pg.evaluate("scrollTo(0,0)")
         # aria-hidden on inactive overlays
         R.ok('inactive beats hidden from AT', await pg.evaluate("[...document.querySelectorAll('.beat:not(.on)')].every(e=>e.getAttribute('aria-hidden')==='true')"))
         R.ok('nav marks current section', await pg.evaluate("document.querySelector('.bar nav button[aria-current]')?.dataset.go")=='reveal')
@@ -54,6 +61,12 @@ async def main():
         await pg.evaluate("document.getElementById('details').scrollIntoView()"); await pg.wait_for_timeout(1500)
         await axe(pg,'details sheet')
         R.ok('no console errors', not errs, str(errs[:3])); await ctx.close()
+        # regression: tapping Pause on a touch screen
+        tctx=await b.new_context(viewport={'width':390,'height':800},has_touch=True,is_mobile=True); tp=await tctx.new_page()
+        await tp.goto(BASE+'/index.html'); await tp.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
+        await tp.tap('#hbPlay'); await tp.wait_for_timeout(900); await tp.tap('#hbPlay'); await tp.wait_for_timeout(300); ta=await tp.evaluate('scrollY'); await tp.wait_for_timeout(800)
+        R.ok('tapping Pause on a touch screen really pauses', abs(await tp.evaluate('scrollY')-ta)<3 and await tp.inner_text('#hbPlay')=='Resume')
+        await tctx.close()
         # -------- reduced motion
         ctx=await b.new_context(viewport={'width':1280,'height':800},reduced_motion='reduce'); pg=await ctx.new_page(); errs=[]; reqs=[]
         watch(pg,errs); pg.on('request',lambda r:reqs.append(r.url) if 'frame_' in r.url else None)

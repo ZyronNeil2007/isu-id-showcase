@@ -17,7 +17,13 @@ export class HeroBar {
     this.play.addEventListener('click', () => this.toggle());
     this.skipBtn.addEventListener('click', () => { this.stop(); this.onSkip(); });
     // any manual scrolling input hands control back to the reader
-    for (const ev of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(ev, e => { if (this.state === 'playing' && !(e instanceof KeyboardEvent && !/^(Arrow|Page|Home|End| )/.test(e.key))) this.pause(); }, { passive: true });
+    // (events that come from the control bar itself are skipped: they are the reader pressing Pause, and the button's own click
+    //  handles it. Pausing here first made the click toggle straight back to "playing" on touch screens and with the Space key.)
+    for (const ev of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(ev, e => {
+      if (this.state !== 'playing' || (e.target as Element | null)?.closest?.('#herobar')) return;
+      if (e instanceof KeyboardEvent && !/^(Arrow|Page|Home|End| )/.test(e.key)) return;
+      this.pause();
+    }, { passive: true });
   }
   private toggle() {
     if (this.reduced.matches) return;
