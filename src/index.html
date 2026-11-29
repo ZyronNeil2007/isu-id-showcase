@@ -1,9 +1,15 @@
 <title>ISU Student ID</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap"></noscript>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006439'/%3E%3Crect x='9' y='5' width='14' height='22' rx='2' fill='%23fff'/%3E%3Crect x='9' y='5' width='14' height='4' fill='%23F7D000'/%3E%3C/svg%3E">
+<meta name="description" content="An unofficial, interactive showcase of an Isabela State University student ID card and lanyard.">
+<meta name="theme-color" content="#006439">
 <style>/*__CSS__*/</style>
 <a class="skip" href="#details">Skip to design details</a>
+<a class="skip" href="#editor" data-go="editor">Skip to card editor</a>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="pbar" aria-hidden="true"><i id="pbarFill"></i></div>
 
 <div id="loader" role="status" aria-live="polite">
   <div class="ld-card" aria-hidden="true"></div>
@@ -11,7 +17,9 @@
   <div class="ld-bar" aria-hidden="true"><i id="ldBar"></i></div>
 </div>
 
-<canvas id="gl" role="img" aria-label="Interactive 3D showcase of the Isabela State University student ID card and lanyard"></canvas>
+<!-- hero: pre-rendered frame sequence scrubbed by scroll (2D canvas, no WebGL). The static image shows if the frames cannot load or motion is reduced. -->
+<div id="seq" role="img" aria-label="Animation: a hand tosses the Isabela State University student ID card into the air, the card spins to show its front and back, then it slides into a clear holder on a green lanyard and locks in place."><div id="seqStatic"></div><canvas id="seqc"></canvas></div>
+<canvas id="gl" aria-hidden="true"></canvas>
 <svg id="lines" aria-hidden="true"><g id="ln-tour"><path class="lead" id="ln-lead"/><circle class="dot" id="ln-dot" r="4"/><circle class="ring" id="ln-ring" r="4"/></g>
   <g id="ln-id"><polygon class="box" id="ln-box" pathLength="1"/><path class="lead" id="ln-idlead"/><g id="ln-ticks"></g></g></svg>
 
@@ -44,6 +52,10 @@
       <p class="big">Ready to wear.</p>
     </div>
   </div>
+  <div class="herobar" id="herobar" role="group" aria-label="Intro animation controls">
+    <button type="button" id="hbPlay">Play intro</button>
+    <button type="button" id="hbSkip">Skip intro</button>
+  </div>
   <div class="cue" id="cue" aria-hidden="true"><span>Scroll</span><i></i></div>
 
   <!-- 02 lanyard tour callouts -->
@@ -57,7 +69,7 @@
     <article class="callout" data-stop="4"><span class="n">05</span><h3>University seal</h3><p>The Isabela State University seal, 1978, printed in full colour at the centre of the strap.</p></article>
     <article class="callout wide" data-stop="5"><span class="n">06</span><h3>Wordmark</h3><p>&ldquo;Isabela State University&rdquo; in gold serif capitals runs along the second strand.</p></article>
     <article class="callout" data-stop="6"><span class="n">07</span><h3>Side-release buckle</h3><p>A black two-part buckle joins the strap to the green end-piece. Squeeze both side prongs to release it, and the lanyard breaks away safely. Hardware shown is an illustrative model; the supplied SVG defines only the fabric.</p></article>
-    <article class="callout" data-stop="7"><span class="n">08</span><h3>Swivel lobster clasp</h3><p>A silver lobster clasp on a swivel eye. Press the spring gate to open it, so the ID never twists the strap. It holds the split ring of the clear badge holder.</p></article>
+    <article class="callout" data-stop="7"><span class="n">08</span><h3>Swivel lobster clasp</h3><p>A polished D-ring swivel clasp. The flat-topped D-ring loops round the end-piece and the swivel keeps the ID from twisting the strap. Press the spring gate to open it. It holds the split ring of the clear badge holder.</p></article>
   </div>
   <div class="tourbar" id="tourbar" aria-hidden="true"><b id="tbN">01</b><span id="tbT">The strap</span><i><u id="tbP"></u></i></div>
 
@@ -73,20 +85,45 @@
   <div class="fbl" id="fbA"><span>Front</span></div>
   <div class="fbl" id="fbB"><span>Back</span></div>
   <div class="fbhint" id="fbHint">Move the pointer to tilt the cards.</div>
-  <aside class="editor" id="editor" aria-label="Edit placeholder text">
+  <aside class="editor" id="editor" aria-label="Edit card details">
     <header><h2>Make it yours</h2><button type="button" id="edToggle" aria-expanded="true" aria-controls="edBody">Hide</button></header>
     <div id="edBody">
-      <p class="note">Every placeholder on the card is editable. Changes are drawn onto the 3D card live.</p>
-      <label>Student name<input id="f-name" maxlength="40" autocomplete="off" placeholder="STUDENT NAME"></label>
-      <label>Student number<input id="f-number" maxlength="16" autocomplete="off" placeholder="20-2002"></label>
-      <label>College / designation<textarea id="f-college" rows="2" maxlength="120" placeholder="COLLEGE OF COMPUTING STUDIES, INFORMATION AND COMMUNICATION TECHNOLOGY"></textarea></label>
-      <div class="two"><label>Contact person<input id="f-contact" maxlength="30" autocomplete="off" placeholder="NAME"></label>
-      <label>Contact no.<input id="f-contactNo" maxlength="20" autocomplete="off" placeholder="CONTACT"></label></div>
-      <label>Address<input id="f-address" maxlength="34" autocomplete="off" placeholder="ADDRESS"></label>
-      <label>Birth date<input id="f-birth" maxlength="12" autocomplete="off" placeholder="MM/DD/YYYY"></label>
-      <div class="row"><label class="file">Photo<input id="f-photo" type="file" accept="image/*"></label><button type="button" id="edReset">Reset</button></div>
+      <p class="note">Every placeholder on the card is editable. Changes are drawn onto the card live.</p>
+      <label>Student name<small class="ct" id="ct-name" aria-hidden="true"></small><input id="f-name" maxlength="40" autocomplete="off" placeholder="STUDENT NAME"></label>
+      <label>Student number<small class="ct" id="ct-number" aria-hidden="true"></small><input id="f-number" maxlength="16" autocomplete="off" placeholder="20-2002" aria-describedby="er-number"></label>
+      <p class="hint" id="er-number"></p>
+      <label>College / designation<small class="ct" id="ct-college" aria-hidden="true"></small><textarea id="f-college" rows="2" maxlength="120" placeholder="COLLEGE OF COMPUTING STUDIES, INFORMATION AND COMMUNICATION TECHNOLOGY"></textarea></label>
+      <div class="two"><label>Contact person<small class="ct" id="ct-contact" aria-hidden="true"></small><input id="f-contact" maxlength="30" autocomplete="off" placeholder="NAME"></label>
+      <label>Contact no.<small class="ct" id="ct-contactNo" aria-hidden="true"></small><input id="f-contactNo" maxlength="20" autocomplete="off" inputmode="tel" placeholder="CONTACT" aria-describedby="er-contactNo"></label></div>
+      <p class="hint" id="er-contactNo"></p>
+      <label>Address<small class="ct" id="ct-address" aria-hidden="true"></small><input id="f-address" maxlength="34" autocomplete="off" placeholder="ADDRESS"></label>
+      <label>Birth date<small class="ct" id="ct-birth" aria-hidden="true"></small><input id="f-birth" maxlength="10" autocomplete="off" inputmode="numeric" placeholder="MM/DD/YYYY" aria-describedby="er-birth"></label>
+      <p class="hint" id="er-birth"></p>
+      <div class="photo" id="photoBox">
+        <span class="lbl" id="ph-lbl">Photo</span>
+        <div class="prow">
+          <canvas id="ph-prev" width="72" height="72" hidden role="img" aria-label="Preview of the uploaded photo"></canvas>
+          <div class="pbtns"><button type="button" id="ph-pick" aria-describedby="ph-help">Choose photo</button><button type="button" id="ph-remove" hidden>Remove</button></div>
+        </div>
+        <input id="f-photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" tabindex="-1" aria-labelledby="ph-lbl" class="sr">
+        <p class="hint ok" id="ph-help">JPEG, PNG, WebP, GIF or AVIF, up to 10&nbsp;MB. You can also drop an image here. It is cropped to a square on your device and never uploaded.</p>
+        <p class="hint ok" id="ph-msg" role="status"></p>
+        <p class="hint" id="ph-err" role="alert"></p>
+      </div>
+      <div class="row"><span class="edstatus" id="edStatus" aria-hidden="true"></span><button type="button" id="edReset">Reset all</button></div>
+      <p class="sr" id="edSr" role="status" aria-live="polite"></p>
     </div>
   </aside>
+</div>
+
+<div id="fallback" hidden>
+  <div class="wrap">
+    <p class="eyebrow">Isabela State University</p>
+    <h1>ISU Student ID</h1>
+    <p class="lede" id="fbLede" role="status">3D is not available in this browser, so here is the card and lanyard as flat artwork. You can still edit the card below. The full cinematic experience needs WebGL&nbsp;2.</p>
+    <div class="fbrow"><div class="fbcards"><figure><canvas id="fbFront"></canvas><figcaption>Front</figcaption></figure><figure><canvas id="fbBack"></canvas><figcaption>Back</figcaption></figure></div><div id="fbEditor"></div></div>
+    <div class="fbmarks"><img id="fbSeal" alt="ISU seal"><img id="fbWord" alt="Isabela State University"><img id="fbFlame" alt="ISU flame"></div>
+  </div>
 </div>
 
 <main id="story">
@@ -118,7 +155,7 @@
             <div style="--c:#ffffff"><i></i><b>White</b><code>#FFFFFF</code><span>Card stock</span></div>
           </div>
           <h4>Lanyard strip</h4>
-          <div class="ramp strip" aria-label="Strap gradient from #194853 through #4CAA50 to #266253"></div>
+          <div class="ramp strip" role="img" aria-label="Strap gradient from #194853 through #4CAA50 to #266253"></div>
           <div class="ramp-l"><code>#194853</code><code>#4CAA50</code><code>#266253</code></div>
           <div class="ramp-pair"><div><div class="ramp gold"></div><code>#FFD92E &rarr; #F0B800</code><span>Wordmark &amp; values</span></div>
           <div><div class="ramp flame"></div><code>#FFEC00 &rarr; #FF9A00 &rarr; #FF0000</code><span>Flame</span></div></div>
@@ -205,14 +242,9 @@
   </div>
 </footer>
 
-<div id="fallback" hidden>
-  <div class="wrap">
-    <p class="eyebrow">Isabela State University</p>
-    <h1>ISU Student ID</h1>
-    <p class="lede">3D is not available in this browser, so here is the card and lanyard as flat artwork. The full experience needs WebGL&nbsp;2.</p>
-    <div class="fbcards"><figure><canvas id="fbFront"></canvas><figcaption>Front</figcaption></figure><figure><canvas id="fbBack"></canvas><figcaption>Back</figcaption></figure></div>
-    <div class="fbmarks"><img id="fbSeal" alt="ISU seal"><img id="fbWord" alt="Isabela State University"><img id="fbFlame" alt="ISU flame"></div>
-  </div>
-</div>
+<dialog id="confirmDlg" aria-labelledby="cfT" aria-describedby="cfD">
+  <form method="dialog"><h2 id="cfT">Clear everything?</h2><p id="cfD">This resets every field and removes the photo you uploaded. It cannot be undone.</p>
+  <div class="cfb"><button value="cancel" class="ghost" autofocus>Keep editing</button><button value="ok" class="danger">Clear everything</button></div></form>
+</dialog>
 
 <script>/*__JS__*/</script>

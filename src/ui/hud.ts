@@ -10,10 +10,10 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const WORDS: [number, number][] = [[62.5, 95.2], [107.9, 141.2], [153.9, 244.4], [257, 311.4]];
 const TITLES = ['The strap', 'Core values', 'The flame', 'Ornament', 'University seal', 'Wordmark', 'Side-release buckle', 'Swivel lobster clasp'];
 const ANCHOR_S = [70, 187, 332, 395, 450, 728];   // strap point each callout points at (mm along the strip)
-const HW_ANCHOR: Record<number, V3> = { 6: [0.0, -0.22, 0.05], 7: [0.0, -1.08, 0.05] };   // hardware stops: fixed points in lanyard space
+const HW_ANCHOR: Record<number, V3> = { 6: [0.0, -0.16, 0.05], 7: [0.0, -0.90, 0.05] };   // hardware stops: fixed points in lanyard space
 
 export class Hud {
-  root = $('hud'); root2 = $('hud2'); lines = document.getElementById('lines') as unknown as SVGSVGElement;
+  world!: World; root = $('hud'); root2 = $('hud2'); lines = document.getElementById('lines') as unknown as SVGSVGElement;
   beats = [...document.querySelectorAll<HTMLElement>('.beat')];
   callouts = [...document.querySelectorAll<HTMLElement>('.callout')];
   navBtns = [...document.querySelectorAll<HTMLElement>('.bar nav button')];
@@ -27,9 +27,18 @@ export class Hud {
   tone = 'light'; curItem = -2; curStop = -9; stopSince = 0; itemSince = 0; shownItem = -2; swapTimer = 0; curSec = ''; hot = -2; side = -1;
   sheetOff = false;
 
-  constructor(public world: World) {
+  constructor() {
     for (let i = 0; i < 4; i++) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', 'tick'); this.ticks.appendChild(p); this.tickEls.push(p); }
     for (let i = 0; i < ITEMS.length; i++) this.idSteps.appendChild(document.createElement('i'));
+    // overlays are only shown (and read) while they are on screen; opacity alone leaves them in the accessibility tree
+    for (const e of [...this.beats, ...this.callouts, this.idpanel, this.finale, this.fbA, this.fbB]) e.setAttribute('aria-hidden', 'true');
+  }
+
+  /** hero beats (no 3D): same caption windows as before, driven by scroll progress only; also clears every other section's overlay */
+  updateHero(p: number) {
+    const h: HudState = { p: { reveal: p, lanyard: 0, identity: 0, frontback: 0, final: 0 }, section: 'reveal', stop: -1, stopT: 0, item: -1, itemT: 0, cardM: m4.ident(), cardM2: null, lanM: null, jaw: 0, showEdit: 0, flipB: 0, words: -1, path: null as unknown as HudState['path'], hold: 0, pLocal: p };
+    this.setSheetCover(false);
+    this.update(h, null as unknown as Frame, innerWidth, innerHeight, 0, 0);
   }
 
   setSheetCover(off: boolean) { if (off !== this.sheetOff) { this.sheetOff = off; this.root.classList.toggle('off', off); this.lines.style.display = off ? 'none' : ''; } }
@@ -44,16 +53,16 @@ export class Hud {
     if (sec !== this.curSec) {
       this.curSec = sec;
       const navKey = sec === 'final' ? 'final' : sec;
-      this.navBtns.forEach(b => b.classList.toggle('on', b.dataset.go === navKey));
+      this.navBtns.forEach(b => { const on = b.dataset.go === navKey; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     }
     // beats (progress windows inside a section)
-    for (const b of this.beats) { const on = b.dataset.sec === sec && p >= +(b.dataset.a || 0) && p < +(b.dataset.b || 1); if (b.classList.contains('on') !== on) b.classList.toggle('on', on); }
+    for (const b of this.beats) { const on = b.dataset.sec === sec && p >= +(b.dataset.a || 0) && p < +(b.dataset.b || 1); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-hidden', String(!on)); } }
     this.cue.classList.toggle('off', !(sec === 'reveal' && h.p.reveal < 0.045));
 
     // ---- tour
     const inTour = sec === 'lanyard' && h.lanM !== null;
     const stop = inTour ? h.stop : -1;
-    if (stop !== this.curStop) { this.curStop = stop; this.stopSince = time; this.callouts.forEach((c, i) => c.classList.toggle('on', i === stop)); }
+    if (stop !== this.curStop) { this.curStop = stop; this.stopSince = time; this.callouts.forEach((c, i) => { c.classList.toggle('on', i === stop); c.setAttribute('aria-hidden', String(i !== stop)); }); }
     this.tourbar.classList.toggle('on', inTour && stop >= 0);
     if (inTour) {
       const pp = clamp((h.pLocal - 0.2) / 0.8);
@@ -68,7 +77,7 @@ export class Hud {
 
     // ---- identity
     const inId = sec === 'identity' && h.item >= 0;
-    this.idpanel.classList.toggle('on', inId);
+    this.idpanel.classList.toggle('on', inId); if (this.idpanel.getAttribute('aria-hidden') !== String(!inId)) this.idpanel.setAttribute('aria-hidden', String(!inId));
     if (inId && h.item !== this.curItem) {
       this.curItem = h.item; this.itemSince = time;
       this.idpanel.classList.add('swap'); clearTimeout(this.swapTimer);
@@ -85,13 +94,13 @@ export class Hud {
     // ---- front & back
     const inFB = sec === 'frontback';
     const showFB = inFB && h.pLocal > 0.25;
-    this.fbA.classList.toggle('on', showFB); this.fbB.classList.toggle('on', showFB); this.fbHint.classList.toggle('on', inFB && h.pLocal > 0.3 && h.pLocal < 0.62);
+    this.fbA.classList.toggle('on', showFB); this.fbB.classList.toggle('on', showFB); for (const e of [this.fbA, this.fbB]) e.setAttribute('aria-hidden', String(!showFB)); this.fbHint.classList.toggle('on', inFB && h.pLocal > 0.3 && h.pLocal < 0.62);
     this.editor.classList.toggle('on', inFB && h.showEdit > 0.5);
     if (showFB && h.cardM2) {
       this.label(this.fbA, h.cardM, f, vw, vh); this.label(this.fbB, h.cardM2, f, vw, vh);
     }
     // ---- finale
-    this.finale.classList.toggle('on', sec === 'final' && h.pLocal > 0.3);
+    const fin = sec === 'final' && h.pLocal > 0.3; this.finale.classList.toggle('on', fin); this.finale.setAttribute('aria-hidden', String(!fin));
     this.root2.classList.toggle('off', sec !== 'final');
   }
 
@@ -101,7 +110,7 @@ export class Hud {
     const t = facing ? 'Front' : 'Back'; const sp = el.firstElementChild as HTMLElement; if (sp.textContent !== t) sp.textContent = t;
     const below = m4.point(M, [0, -0.43 - 0.07, 0]);
     const [x, y] = this.px(below, vw, vh);
-    el.style.left = x.toFixed(1) + 'px'; el.style.top = clamp(y, 70, vh - 44).toFixed(1) + 'px';
+    el.style.left = clamp(x, 56, vw - 56).toFixed(1) + 'px'; el.style.top = clamp(y, 70, vh - 44).toFixed(1) + 'px';
   }
 
   // ---------------------------------------------------------------- tour leader line
