@@ -75,7 +75,7 @@ button,input,textarea{font:inherit;color:inherit}
 .beats{position:absolute;inset:0}
 .beat{position:absolute;opacity:0;transform:translateY(18px);transition:opacity .6s var(--ease),transform .8s var(--ease);will-change:opacity,transform}
 .beat.on{opacity:1;transform:none}
-.b-title{left:var(--gx);top:50%;margin-top:-92px;max-width:min(560px,80vw)}
+.b-title{left:var(--gx);top:max(88px,11vh);margin-top:0;max-width:min(560px,80vw)}
 .b-title h1{margin:0;font-weight:700;font-size:clamp(44px,7.4vw,104px);line-height:.96;letter-spacing:-.02em}
 .b-title .sub{margin:14px 0 0;font-size:clamp(15px,1.6vw,21px);color:var(--hm);font-weight:400}
 .b-side{top:50%;margin-top:-40px;max-width:min(300px,42vw)}

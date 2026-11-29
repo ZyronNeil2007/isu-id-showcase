@@ -11,3 +11,13 @@ The landing hero is a pre-rendered, scroll-scrubbed frame sequence (no WebGL, no
 
 ## Short visible clip end-piece
 The 20 × 50 mm end-piece artwork is shown as a short, near-square tab: `SLEEVE_LEN = 0.40` (world units, 1 = 100 mm) and the shader samples the middle 80 % of the texture (`0.1 + 0.8 * v`), so the seal stays centred; the outer ~5 mm top/bottom are tucked into the buckle and folded round the D-ring. The clasp sits 0.09 higher (`HW_RING_Y = -1.035`, `HANG_Y = 0.725`) so the badge hangs at the same world position as before. Hero frames were re-baked with this layout.
+
+## "Creation of Adam" opening (p 0 – 0.14)
+The hero opens as a reinterpretation of *The Creation of Adam*: at scroll 0 two mirror-image hands reach in from the left and right with extended index fingers, and the ISU card floats facing the viewer in the gap between the fingertips (small clear gap, nothing touches or overlaps it). Scrolling:
+1. p 0 – 0.04: the hands close the last few millimetres; 0.04 – 0.11: they withdraw out of frame.
+2. p 0.07 – 0.14: the card separates, lifts toward the camera and makes one full 3D turn (front, back, front).
+3. p 0.08 – 0.14: the existing catching hand rises from below the frame and closes on the card at `HOVER_P = 0.14`.
+4. From `HOVER_P` the original wind-up, flick, toss and spin run unchanged, so the hand-off into the showcase is exactly as before.
+- Poses and timing: `hero-bake/src/story/story.ts` (`sideHands`, `heroCardPose`, `handAt`, `FLIP_A`, `HOVER_P`); the reaching pose is `POINT` in `handRig.ts` (kept gentle: large finger curls tear the skin weights); `world.ts` draws extra hands (`Frame.hands2`). The camera starts closer (`dist` 4.7) and settles back to the original curve by p 0.17.
+- Frames 0–16 are baked every 0.0125 of progress; frames 17+ keep the previous spacing (67 per set). Re-bake with `tools/bake.py` (offline, SwiftShader), then re-encode and update `src/hero/manifest.generated.ts`.
+- The title beat now sits at the top and fades by p 0.045 so the hands are not behind it. Reduced motion keeps the static hero (no frame sequence), so none of this plays there.

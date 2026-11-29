@@ -1,6 +1,6 @@
 // Scroll -> scene. Every pose below is a pure function of scroll progress, so the whole film scrubs both ways.
 import { M4, V3, Q4, m4, q, v3, clamp, lerp, smooth, smoother, easeOut, easeInOut, range, noise1, DEG } from '../engine/math';
-import { Frame, CardDraw } from '../scene/world';
+import { Frame, CardDraw, HandDraw } from '../scene/world';
 import { Path, pathAt, LAN } from '../scene/lanyard';
 
 // ---------------------------------------------------------------- helpers
@@ -58,9 +58,15 @@ const bendAt = (p: number) => {
   return flick * 0.1 + rel;
 };
 
-export function heroCardPose(p: number): { pos: V3; quat: Q4 } {
-  const pos: V3 = [hx(p), hy(p), hz(p)];
-  const yaw = p > P_REL ? yawC(p) : 0;
+// The opening ("Creation of Adam"): the card hovers still between two reaching hands until the lower hand has taken hold of it at HOVER_P;
+// from there the original choreography (wind-up, flick, toss, spin) runs unchanged.
+export const HOVER_P = 0.14;
+export const FLIP_A = 0.07;   // the card leaves the composition and flips between FLIP_A and HOVER_P
+export function heroCardPose(p0: number): { pos: V3; quat: Q4 } {
+  const p = Math.max(p0, HOVER_P), t = p0 < HOVER_P ? easeInOut(range(p0, FLIP_A, HOVER_P)) : 1, lift = Math.sin(Math.PI * t);
+  const bob = p0 < HOVER_P ? 0.012 * Math.sin(p0 * 46) * (1 - t) : 0;
+  const pos: V3 = [hx(p), hy(p) + bob + 0.1 * lift, hz(p) + 0.3 * lift];
+  const yaw = p > P_REL ? yawC(p) : (p0 < HOVER_P ? Math.PI * 2 * t : 0);   // one full turn: front, back, front again
   return { pos, quat: q.euler(pitch(p), yaw, roll(p)) };
 }
 const cardMatrix = (pose: { pos: V3; quat: Q4 }) => m4.fromTRS(pose.pos, pose.quat);
@@ -77,6 +83,11 @@ const OPEN_A = +((globalThis as any).OPEN_A ?? 0.292), OPEN_B = +((globalThis as
 export function handAt(p: number): HandState | null {
   if (p > 0.64) return null;
   let M: M4;
+  if (p < HOVER_P) {   // the lower hand rises from below the frame with open fingers and closes on the card's lower edge
+    if (p < 0.08) return null;   // the catching hand is still below the frame
+    const drop = 1.7 * (1 - easeInOut(range(p, 0.08, HOVER_P)));
+    return { M: m4.mul(T([0, -drop, 0]), handFromCard(p)), open: 1 - smooth(0.11, HOVER_P, p), relax: 0, flick: 0, skin: SKIN, contact: true };
+  }
   if (p <= P_REL) M = handFromCard(p);
   else {
     const base = handFromCard(P_REL);
@@ -86,6 +97,41 @@ export function handAt(p: number): HandState | null {
   }
   return { M, open: smooth(OPEN_A, OPEN_B, p), relax: smooth(0.34, 0.48, p), flick: -Math.exp(-Math.pow((p - 0.235) / 0.025, 2)), skin: SKIN, contact: true };
 }
+
+// ---------------------------------------------------------------- the two reaching hands (mirror images), each with the index finger extended
+const IDX_TIP: V3 = [0.216, 1.775, 0.30];                  // index fingertip in hand space (POINT pose)
+const ease3 = (x: number) => easeInOut(clamp(x));
+function basisFrom(dir: V3, zHint: V3, roll: number): M4 {
+  const Y = v3.norm(dir); let Z = v3.sub(zHint, v3.mul(Y, v3.dot(zHint, Y))); Z = v3.norm(Z);
+  const X0 = v3.cross(Y, Z), c = Math.cos(roll), sn = Math.sin(roll);
+  const Zr = v3.add(v3.mul(Z, c), v3.mul(X0, sn)), Xr = v3.cross(Y, Zr);
+  return new Float32Array([Xr[0], Xr[1], Xr[2], 0, Y[0], Y[1], Y[2], 0, Zr[0], Zr[1], Zr[2], 0, 0, 0, 0, 1]);
+}
+export function sideHands(p: number): HandDraw[] {
+  const retreat = ease3(range(p, 0.04, 0.11)), settle = 0.07 * (1 - ease3(range(p, 0, 0.035)));   // complete at p = 0, a last small step toward the card, then withdraw
+  const away = 3.6 * retreat * retreat;
+  if (retreat >= 1) return [];
+  const c = cardPosHover();
+  const out: HandDraw[] = [];
+  for (const side of [1, -1] as const) {
+    const lag = side === 1 ? 0 : 0.012, sway = Math.sin(p * 31 + side) * 0.012 * (1 - retreat);
+    const lift = side === 1 ? 0.03 : 0.075;
+    const dirW: V3 = [-1, 0.1 + (side === 1 ? 0 : 0.06), side === 1 ? -0.02 : 0.03];
+    const R = basisFrom(dirW, [0, -1, -0.28 * (side === 1 ? 1 : 0.7)], side === 1 ? 0.16 : -0.06);
+    // right-hand space coordinates; the left hand is the mirror image (mirrored again in world space below)
+    const fin = v3.norm(dirW);
+    const tipW: V3 = [c[0] + 0.31 + 0.065 + settle + lag, c[1] + lift + sway, c[2] + 0.03];
+    const off = v3.mul(v3.mul(fin, -1), away);
+    const t = v3.add(tipW, off);
+    const HS = 1.12, Rs = m4.mul(R, m4.scale(HS, HS, HS));   // slightly larger so the cuffs stay out of frame
+    const tl = m4.point(Rs, IDX_TIP);
+    const M0 = m4.mul(T(v3.sub(t, tl)), Rs);
+    const M = side === 1 ? M0 : m4.mul(m4.scale(-1, 1, 1), M0);
+    out.push({ M, open: 1, relax: 1, flick: 0, point: side === 1 ? 0.92 : 1, skin: SKIN });
+  }
+  return out;
+}
+const cardPosHover = (): V3 => heroCardPose(0).pos;
 
 export interface HudState {
   p: { reveal: number; lanyard: number; identity: number; frontback: number; final: number };
@@ -163,6 +209,8 @@ export class Story {
       let cardM = cardMatrix(heroCardPose(p));
       frame.hand = handAt(p);
       if (p > 0.64) frame.hand = null;
+      frame.hands2 = reduced ? [] : sideHands(p);
+      if (p < 0.06) cardM = m4.mul(cardM, m4.scale(0.9 + 0.1 * easeOut(range(p, 0, 0.06)), 0.9 + 0.1 * easeOut(range(p, 0, 0.06)), 1));
       // lanyard assembly arrives from above with the clear holder hanging empty
       if (p > 0.49) {
         const th = swing(Math.max(0, (p - 0.745) * 26), reduced ? 0.008 : 0.03) + idle * 0.003 * Math.sin(time * 0.9) * smooth(0.9, 1, p);
@@ -189,12 +237,12 @@ export class Story {
         frame.blur = ms;
       }
       // camera: close for the hand and the spin, pulls back while the card swoops under the holder, then pushes in
-      const ty = curve([[0, -0.55], [0.12, -0.42], [0.27, -0.4], [0.38, 0.12], [0.48, 0.2], [0.62, 0.05], [0.70, -0.5], [0.83, -0.5], [1, -0.15]])(p);
-      const dist = (curve([[0, 5.9], [0.27, 5.4], [0.4, 4.4], [0.52, 4.4], [0.62, 5.2], [0.70, 6.7], [0.83, 6.7], [1, 5.45]])(p)) * wide;
+      const ty = curve([[0, -0.2], [0.07, -0.2], [0.17, -0.42], [0.27, -0.4], [0.38, 0.12], [0.48, 0.2], [0.62, 0.05], [0.70, -0.5], [0.83, -0.5], [1, -0.15]])(p);
+      const dist = (curve([[0, 4.7], [0.06, 4.7], [0.17, 5.59], [0.27, 5.4], [0.4, 4.4], [0.52, 4.4], [0.62, 5.2], [0.70, 6.7], [0.83, 6.7], [1, 5.45]])(p)) * wide;
       frame.target = [0, ty, 0]; frame.eye = [mx * 0.32, ty + 0.22 + my * 0.14, dist];
       const sh = (window as any).__shift; if (sh) { frame.target[0] += sh[0]; frame.eye[0] += sh[0]; frame.target[1] += sh[1]; frame.eye[1] += sh[1]; }   // offline: off-centre static poster
       frame.spot = [0.0, 0.04 + 0.12 * smooth(0.3, 0.45, p) - 0.02];
-      frame.mood = 0; frame.lightCenter = [0, 0.1, 0]; frame.lightExtent = 3.9; frame.wall = 1;
+      frame.mood = 0; frame.lightCenter = [0, 0.1, 0]; frame.lightExtent = lerp(5.0, 3.9, smooth(0.25, 0.4, p)); frame.wall = 1;   // wider shadow frustum while the two side hands are in shot
       hud.hold = 1 - smooth(0.2, 0.3, p);
     }
 
