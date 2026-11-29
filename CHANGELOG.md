@@ -112,3 +112,8 @@ The 20 × 50 end-piece was too long compared with the mockup crop (buckle → sh
 **Removed**
 - `isu/`: a stale snapshot. All 225 files were byte-identical to their counterparts at the previous commit, it held nothing unique, and nothing referenced it. Recoverable from git history.
 
+
+## Edge-to-edge
+- Page draws under the status bar/notch and home indicator (`viewport-fit=cover` + iOS `black-translucent` status bar); UI text/buttons stay inside `env(safe-area-inset-*)`.
+- `theme-color` now follows the scene (cream in light scenes, dark green in dark ones) instead of a fixed green bar; `html` background matches so overscroll shows no stray colour.
+- Not verified on real iOS/Android devices (only Chrome emulation).

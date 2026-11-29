@@ -48,7 +48,9 @@ export class Hud {
   update(h: HudState, f: Frame, vw: number, vh: number, time: number, mood: number) {
     // tone follows the scene's background
     const tone = mood > 0.55 ? 'dark' : 'light';
-    if (tone !== this.tone) { this.tone = tone; this.root.dataset.tone = tone; this.lines.classList.toggle('dark', tone === 'dark'); }
+    if (tone !== this.tone) { this.tone = tone; this.root.dataset.tone = tone; this.lines.classList.toggle('dark', tone === 'dark');
+      // edge-to-edge: the browser's status bar tint follows the scene behind it
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', tone === 'dark' ? '#0a1a10' : '#e8e3d9'); }
     const sec = h.section, p = h.pLocal;
     if (sec !== this.curSec) {
       this.curSec = sec;
