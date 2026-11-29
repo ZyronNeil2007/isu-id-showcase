@@ -19,6 +19,9 @@ html = html.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js);
 // the numbered frame sets ship next to the page (lazy-loaded at run time), never inline
 mkdirSync(new URL('dist/assets', import.meta.url), { recursive: true });
 cpSync(new URL('assets/animation', import.meta.url), new URL('dist/assets/animation', import.meta.url), { recursive: true });
+// installable web app (Android "Install app" / Add to Home screen): standalone = no browser bars, so the page runs edge to edge
+cpSync(new URL('assets/raw/seal.png', import.meta.url), new URL('dist/icon-512.png', import.meta.url));
+writeFileSync(new URL('dist/manifest.webmanifest', import.meta.url), JSON.stringify({ name: 'ISU ID Showcase', short_name: 'ISU ID', start_url: './', scope: './', display: 'standalone', orientation: 'any', background_color: '#e8e3d9', theme_color: '#e8e3d9', icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }] }));
 writeFileSync(new URL('dist/artifact.html', import.meta.url), html);                       // fragment for Artifact publishing
 writeFileSync(new URL('dist/index.html', import.meta.url), '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + html);
 console.log('dist/index.html', (html.length / 1048576).toFixed(2), 'MB');

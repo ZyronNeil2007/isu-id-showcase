@@ -50,7 +50,9 @@ export class Hud {
     const tone = mood > 0.55 ? 'dark' : 'light';
     if (tone !== this.tone) { this.tone = tone; this.root.dataset.tone = tone; this.lines.classList.toggle('dark', tone === 'dark');
       // edge-to-edge: the browser's status bar tint follows the scene behind it
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', tone === 'dark' ? '#0a1a10' : '#e8e3d9'); }
+      const c = tone === 'dark' ? '#0a1a10' : '#e8e3d9';
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', c);
+      document.documentElement.style.background = c; }   // also colours any strip the page does not cover (gesture-bar area)
     const sec = h.section, p = h.pLocal;
     if (sec !== this.curSec) {
       this.curSec = sec;
