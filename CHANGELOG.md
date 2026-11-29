@@ -117,3 +117,4 @@ The 20 × 50 end-piece was too long compared with the mockup crop (buckle → sh
 - Page draws under the status bar/notch and home indicator (`viewport-fit=cover` + iOS `black-translucent` status bar); UI text/buttons stay inside `env(safe-area-inset-*)`.
 - `theme-color` now follows the scene (cream in light scenes, dark green in dark ones) instead of a fixed green bar; `html` background matches so overscroll shows no stray colour.
 - Not verified on real iOS/Android devices (only Chrome emulation).
+- Android follow-up: web app manifest (standalone) + icon so the installed app has no browser bars; `html` background now tracks the scene tone so no cream strip shows under the gesture bar in dark scenes. Browser-tab mode can never go under Chrome's own toolbar.
