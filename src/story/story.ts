@@ -215,7 +215,13 @@ export class Story {
       const bYaw = Math.PI - 0.2 * enter + tB.y - Math.PI * flip;
       const B: CardDraw = { M: m4.fromTRS(bPos, q.euler(tB.x, bYaw, 0)), bend: [0, 0], glow: 0 };
       frame.cards = [A, B]; hud.cardM = A.M; hud.cardM2 = B.M;
-      const dist = (stack ? 4.6 : 3.6) * wide;
+      let dist = (stack ? 4.6 : 3.6) * wide;
+      if (!stack && aspect > 1.15) {
+        // narrower landscape screens: pull back just enough that both cards stay clear of the editor panel (330 px + gutter).
+        // At 1280 px and wider this equals the original distance, so those layouts are unchanged.
+        const free = 1 - (Math.min(330, vw - 32) + 16) / vw, fit = 0.2 + 0.91 / (0.92 * free * 0.2493 * aspect);
+        dist = lerp(dist, Math.max(dist, fit), smooth(0.2, 0.4, p) * (1 - smooth(0.88, 0.98, p)));
+      }
       frame.eye = [mx * 0.15, 0.1 + my * 0.08, dist]; frame.target = [0, 0, 0]; frame.spot = [0, 0.05];
       hud.showEdit = smooth(0.3, 0.42, p) * (1 - smooth(0.9, 0.98, p));
     }

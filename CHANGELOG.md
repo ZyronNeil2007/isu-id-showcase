@@ -88,3 +88,27 @@ The 20 × 50 end-piece was too long compared with the mockup crop (buckle → sh
 - Hardware is an illustrative model, because the supplied SVG defines only the fabric.
 - Not tested on a physical device.
 - Only the middle 40 mm of the 50 mm end-piece artwork is visible.
+
+## Reliability, accessibility and responsive pass
+
+**Fixed**
+- **The editor did nothing.** `Editor.redraw()` was never called, so typing or uploading changed neither the 3D card nor the details sheet. Redraws are now batched per animation frame and repaint only the side that changed.
+- **No usable editor without WebGL 2.** The flat fallback now mounts the same editor beside the cards.
+- **Context loss reloaded the whole page.** It is now handled in place: the last hero frame stays up, a fresh engine is built when the context is restored, and the flat page is the last resort if it never is.
+- The hidden editor could be reached with Tab. It is now `visibility:hidden` until shown.
+- Tablet landscape (about 1024 px): the Front card was clipped and the Back card sat under the editor. The camera now pulls back just enough there; at 1280 px and wider the framing is identical to before.
+- 320 px: nav pill overflowed by 2 px. Portrait phones: the hero title overlapped the baked hand. Landscape phones: the editor covered the cards.
+- Axe: `aria-label` on a plain `div` (now `role="img"`). Light-theme muted text raised from 4.6:1 to 6.7:1.
+- `<html lang>` was missing; the Google Fonts stylesheet blocked rendering (now non-blocking); the page 404'd on a favicon.
+
+**Added**
+- `src/art/photo.ts`: type sniffing from bytes, 10 MB / 64 px / 12000 px / 80 MP limits, EXIF-aware decode, centre-square crop and downscale to at most 900 px. Corrupt files are rejected (the `<img>` fallback is used only when `createImageBitmap` is missing, because it silently shows truncated files).
+- Editor: counters, format hints for number / contact / birth date, photo preview with replace, remove and drag-and-drop, confirmed reset (native `<dialog>`), status line.
+- Intro controls (play, pause, resume, replay, skip) built on the existing scroll position, so frames and timing are untouched; scroll-progress bar; "Skip to card editor" link; toast for non-blocking errors.
+- Missing card artwork degrades to a blank piece instead of aborting boot; a failed font falls back to Arial.
+- Inactive beats and callouts are `aria-hidden`; nav marks `aria-current`.
+- Tests: `test_editor`, `test_modes`, `test_responsive`, `test_a11y`, shared `testlib.py`, `npm test` and `npm run check`. `test_hero.py` and `shots.py` no longer hard-code `/home/claude/isu`.
+
+**Removed**
+- `isu/`: a stale snapshot. All 225 files were byte-identical to their counterparts at the previous commit, it held nothing unique, and nothing referenced it. Recoverable from git history.
+

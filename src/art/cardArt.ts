@@ -5,7 +5,7 @@ import { A } from './assets.generated';
 export interface CardData {
   name: string; number: string; college: string;
   contact: string; address: string; contactNo: string; birth: string;
-  photo: HTMLImageElement | null;
+  photo: HTMLCanvasElement | HTMLImageElement | null;
 }
 export const DEFAULT_CARD: CardData = {
   name: 'STUDENT NAME', number: '20-2002', college: 'COLLEGE OF COMPUTING STUDIES, INFORMATION AND COMMUNICATION TECHNOLOGY',
@@ -14,16 +14,21 @@ export const DEFAULT_CARD: CardData = {
 export const CARD_W = 816, CARD_H = 1296;
 const GREEN = '#0a6a35', DEEP = '#14442a', GOLD = '#f2c500';
 
-export interface CardImages { seal: HTMLImageElement; wordmark: HTMLImageElement; photo: HTMLImageElement; qr: HTMLImageElement; signature: HTMLImageElement; }
+export interface CardImages { seal: HTMLImageElement; wordmark: HTMLImageElement; photo: HTMLImageElement; qr: HTMLImageElement; signature: HTMLImageElement; failed: string[]; }
 
-const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image failed to load')); i.src = src; });
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';     // 1x1 transparent: a missing artwork piece leaves a gap instead of breaking the card
+/** every artwork piece is loaded independently; one that fails is reported in `failed` and replaced by a blank pixel */
 export async function loadCardImages(): Promise<CardImages> {
-  const [seal, wordmark, photo, qr, signature] = await Promise.all([A.cardSeal, A.cardWordmark, A.cardPhoto, A.cardQr, A.cardSignature].map(loadImg));
-  return { seal, wordmark, photo, qr, signature };
+  const names = ['seal', 'wordmark', 'photo', 'qr', 'signature'] as const, srcs = [A.cardSeal, A.cardWordmark, A.cardPhoto, A.cardQr, A.cardSignature];
+  const failed: string[] = [];
+  const got = await Promise.all(srcs.map(async (s, i) => { try { return await loadImg(s); } catch (e) { console.warn('card artwork failed:', names[i], e); failed.push(names[i]); return loadImg(BLANK); } }));
+  return { seal: got[0], wordmark: got[1], photo: got[2], qr: got[3], signature: got[4], failed };
 }
 export async function loadFonts() {
   const defs: [string, string][] = [['400', A.poppins400], ['600', A.poppins600], ['700', A.poppins700]];
-  await Promise.all(defs.map(async ([w, src]) => { const f = new FontFace('Poppins', `url(${src})`, { weight: w }); await f.load(); document.fonts.add(f); }));
+  // a font that fails to load only costs the Arial fallback; it must never stop the page from booting
+  await Promise.all(defs.map(async ([w, src]) => { try { const f = new FontFace('Poppins', `url(${src})`, { weight: w }); await f.load(); document.fonts.add(f); } catch (e) { console.warn('Poppins ' + w + ' unavailable, using fallback font', e); } }));
 }
 
 // CSS baseline for a line box: Poppins ascent 1.05em, descent 0.35em
@@ -61,8 +66,8 @@ export function drawFront(ctx: CanvasRenderingContext2D, im: CardImages, d: Card
   // photo frame
   ctx.save(); rrect(ctx, 181, 300, 453, 453, 28); ctx.fillStyle = GREEN; ctx.fill();
   rrect(ctx, 187, 306, 441, 441, 22); ctx.clip(); ctx.fillStyle = '#fff'; ctx.fillRect(187, 306, 441, 441);
-  const ph = d.photo || im.photo, s = Math.max(441 / ph.naturalWidth, 441 / ph.naturalHeight);
-  ctx.drawImage(ph, 187 + (441 - ph.naturalWidth * s) / 2, 306 + (441 - ph.naturalHeight * s) / 2, ph.naturalWidth * s, ph.naturalHeight * s); ctx.restore();
+  const ph = d.photo || im.photo, pw = (ph as HTMLImageElement).naturalWidth || ph.width, phh = (ph as HTMLImageElement).naturalHeight || ph.height, s = Math.max(441 / pw, 441 / phh);
+  ctx.drawImage(ph, 187 + (441 - pw * s) / 2, 306 + (441 - phh * s) / 2, pw * s, phh * s); ctx.restore();
   fitText(ctx, d.name.toUpperCase() || ' ', 408, 880, 760, 41, 700, GREEN, 'center', 1.1);
   text(ctx, 'NAME', 408, 936, 18, 400, DEEP, 'center');
   fitText(ctx, d.number || ' ', 408, 984, 760, 41, 700, GREEN, 'center', 1.1);
