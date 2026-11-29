@@ -23,7 +23,8 @@ const yc: V3 = v3.norm([-0.0018, 0.9998, 0.0219]), zc: V3 = v3.norm([-0.08, -0.0
 const xc: V3 = v3.norm(v3.cross(yc, zc));
 const cc0: V3 = [0.4081, 1.1759, 0.5358];
 // the card is carried 25 mm further along the fingers, so the finger pads sit just inside its lower edge and the digit wraps round the edge instead of reaching through the face
-const cc: V3 = v3.add(cc0, v3.mul(yc, 0.25)) as V3;
+const OFF: V3 = ((globalThis as any).__ccoff as V3) || [0.1, -0.03, 0];   // card-frame nudge (x across, y along, z through the card), world units
+const cc: V3 = v3.add(v3.add(v3.add(cc0, v3.mul(yc, 0.25)), v3.add(v3.mul(xc, OFF[0]), v3.mul(yc, OFF[1]))), v3.mul(zc, OFF[2])) as V3;
 const CIH = new Float32Array([xc[0], xc[1], xc[2], 0, yc[0], yc[1], yc[2], 0, zc[0], zc[1], zc[2], 0, cc[0], cc[1], cc[2], 1]);
 export const CIH_INV = m4.invert(CIH);
 export const CARD_H = 0.86, CARD_W = 0.54;
