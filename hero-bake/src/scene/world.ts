@@ -9,12 +9,14 @@ import { handAttrs } from './handMesh';
 import { skinMatrices, poseFor, setHandUniforms } from './handRig';
 
 export interface CardDraw { M: M4; bend: [number, number]; glow: number; }
+export interface HandDraw { M: M4; open: number; relax: number; flick: number; point?: number; limp?: number; skin: V3; contact?: boolean }
 export interface Frame {
   w: number; h: number; eye: V3; target: V3; up: V3; fov: number; mood: number; spot: [number, number]; exposure: number;
   lightCenter: V3; lightExtent: number; shadow: boolean;
   cards: CardDraw[]; blur: M4[] | null;
   lan: { M: M4; jaw: number; hl: [number, number, number, number]; holder: M4 | null } | null;
-  hand: { M: M4; open: number; relax: number; flick: number; skin: V3; contact?: boolean } | null;
+  hand: HandDraw | null;
+  hands2?: HandDraw[];                                  // extra hands (no card-contact shading)
   wall: number; keyDir: V3;
 }
 export interface Textures { front: WebGLTexture; back: WebGLTexture; base: WebGLTexture; vals: WebGLTexture; flame: WebGLTexture; orn: WebGLTexture; seal: WebGLTexture; word: WebGLTexture; clip: WebGLTexture; }
@@ -28,7 +30,7 @@ interface Part { mesh: Mesh; M: M4; base: V3; rough: number; metal: number; jaw?
 export class World {
   gl: WebGL2RenderingContext;
   path: Path;
-  cardMesh: Mesh; holderMesh!: Mesh; strapMesh: Mesh; sleeveMesh: Mesh; wallMesh: Mesh; handMesh: Mesh; knitMesh: Mesh;
+  cardMesh: Mesh; holderMesh!: Mesh; strapMesh: Mesh; sleeveMesh: Mesh; wallMesh: Mesh; handMesh: Mesh; knitMesh: Mesh; 
   hardware: Part[] = [];
   shadow: ReturnType<GL['shadow']>;
   acc: ReturnType<GL['target']> | null = null; accOK = false;
@@ -124,8 +126,8 @@ export class World {
     const hand = f.hand, lan = f.lan;
     let jawM: M4 | null = null;
     if (lan) { const px = GATE_PIVOT[0], py = GATE_PIVOT[1]; jawM = m4.mul(m4.translate(px, py, 0), m4.mul(m4.rotZ(-lan.jaw * 0.75), m4.translate(-px, -py, 0))); }   // spring gate swings inward
-    if (hand) skinMatrices(poseFor(hand.open, hand.relax, hand.flick), this.bones);
-    const wm = hand ? hand.M : m4.ident();
+    const allHands: HandDraw[] = hand ? [hand, ...(f.hands2 || [])] : (f.hands2 || []);
+    const bonesFor = (h: HandDraw) => skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0, h.limp || 0), this.bones);
 
     // ---------- shadow pass
     // the depth texture is sampled by the main pass, so detach it before rendering into it (avoids a feedback loop)
@@ -139,9 +141,10 @@ export class World {
         const d = this.D.geo; d.use(); d.m('uVP', this.lightVP);
         for (const h of this.hardware) { d.m('uModel', m4.mul(lan.M, h.jaw && jawM ? m4.mul(jawM, h.M) : h.M)); g.draw(h.mesh); }
       }
-      if (hand) {
-        const s = this.D.skin; s.use(); s.m('uVP', this.lightVP); s.m('uModel', wm); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f); g.draw(this.handMesh);
-        const c = this.D.cloth; c.use(); c.m('uVP', this.lightVP); c.m('uModel', wm); g.draw(this.knitMesh);
+      for (const h of allHands) {
+        bonesFor(h);
+        const s = this.D.skin; s.use(); s.m('uVP', this.lightVP); s.m('uModel', h.M); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f, h); g.draw(this.handMesh);
+        const c = this.D.cloth; c.use(); c.m('uVP', this.lightVP); c.m('uModel', h.M); g.draw(this.knitMesh);
       }
       gl.colorMask(true, true, true, true);
     }
@@ -179,9 +182,10 @@ export class World {
         m.m('uModel', m4.mul(lan.M, h.jaw ? m4.mul(jawM, h.M) : h.M)); m.v3('uBase', h.base); m.f('uRough', h.rough); m.f('uMetal', h.metal); g.draw(h.mesh);
       }
     }
-    if (hand) {
-      const s = this.P.skin; this.common(s, f); s.m('uModel', wm); s.v3('uSkin', hand.skin); s.f('uWeight', 1); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); setHandUniforms(gl, s); this.contact(s, f); g.draw(this.handMesh);
-      const c = this.P.cloth; this.common(c, f); c.i('uMode', 2); c.v3('uTint', [0.035, 0.2, 0.095]); c.m('uModel', wm); c.v4('uHL', [0, 0, 0, 0]);
+    for (const h of allHands) {
+      bonesFor(h);
+      const s = this.P.skin; this.common(s, f); s.m('uModel', h.M); s.v3('uSkin', h.skin); s.f('uWeight', 1); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); setHandUniforms(gl, s); this.contact(s, f, h); g.draw(this.handMesh);
+      const c = this.P.cloth; this.common(c, f); c.i('uMode', 2); c.v3('uTint', [0.035, 0.2, 0.095]); c.m('uModel', h.M); c.v4('uHL', [0, 0, 0, 0]);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.base); c.i('uBase', 0); g.draw(this.knitMesh);
     }
     // cards
@@ -199,9 +203,9 @@ export class World {
   }
 
   /** card slab uniforms for the skin shaders (contact projection) */
-  private contact(s: Prog, f: Frame) {
+  private contact(s: Prog, f: Frame, h?: HandDraw) {
     const gl = this.gl, c = f.cards[0];
-    if (!f.hand || !c || !f.hand.contact) { gl.uniform1f(s.l('uCOn'), 0); return; }
+    if (!f.hand || !c || !f.hand.contact || (h && h !== f.hand)) { gl.uniform1f(s.l('uCOn'), 0); return; }
     gl.uniform1f(s.l('uCOn'), 1); gl.uniformMatrix4fv(s.l('uCI'), false, m4.invert(c.M)); gl.uniformMatrix4fv(s.l('uCM'), false, c.M);
   }
 
@@ -212,7 +216,7 @@ export class World {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // the hand is laid into the accumulation buffer's depth first, so fingers in front of the card stay in front of its blur
     gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(false, false, false, false);
-    if (f.hand) { const s = this.D.skin; s.use(); s.m('uVP', this.vp); s.m('uModel', f.hand.M); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f); g.draw(this.handMesh); }
+    for (const h of (f.hand ? [f.hand, ...(f.hands2 || [])] : (f.hands2 || []))) { skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0, h.limp || 0), this.bones); const s = this.D.skin; s.use(); s.m('uVP', this.vp); s.m('uModel', h.M); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f, h); g.draw(this.handMesh); }
     gl.colorMask(true, true, true, true); gl.depthMask(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     const c0 = f.cards[0], K = f.blur!.length; cp.use(); cp.f('uWeight', 1 / K); cp.v2('uBend', c0.bend[0], c0.bend[1]); cp.f('uGlow', c0.glow);

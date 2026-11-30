@@ -41,16 +41,36 @@ const OPEN: PoseTable = {   // card released: thumb and index let go, everything
   i1: [4, 0, -6], i2: [8, 0, 0], i3: [10, 0, 0],
   t1: [-6, 6, 6], t2: [-8, 0, -4], t3: [-22, 4, 0],
 };
+// "Creation of Adam" reach: index extended and slightly lifted, the other fingers relaxed and gently curled, thumb softly tucked
+const _q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const K = +((globalThis as any).PT_K ?? _q.get('k') ?? 1);
+const CK = +((globalThis as any).PT_CK ?? _q.get('ck') ?? 1);   // curl of the three resting fingers (gentle: large angles tear the skin)
+const POINT: PoseTable = {
+  i1: [-14 * K, 0, 0], i2: [-22 * K, 0, 0], i3: [-20 * K, 0, 0],
+  m1: [15 * CK, 0, 0], m2: [19 * CK, 0, 0], m3: [13 * CK, 0, 0],
+  r1: [19 * CK, 0, 0], r2: [24 * CK, 0, 0], r3: [15 * CK, 0, 0],
+  p1: [0, 0, 0], p2: [0, 0, 0], p3: [0, 0, 0],
+  t1: [0, 8, 6], t2: [-2, 0, -4], t3: [-14, 6, 0],
+};
+// Adam's hand: limp, every finger softly curled and drooping, the index only a little less than the rest
+const LIMP: PoseTable = {
+  i1: [11, 0, 0], i2: [11, 0, 0], i3: [7, 0, 0],
+  m1: [15, 0, 0], m2: [19, 0, 0], m3: [13, 0, 0],
+  r1: [19, 0, 0], r2: [24, 0, 0], r3: [15, 0, 0],
+  p1: [0, 0, 0], p2: [0, 0, 0], p3: [0, 0, 0],
+  t1: [0, 6, 4], t2: [-2, 0, -3], t3: [-10, 4, 0],
+};
 const RELAX: PoseTable = {};  // settled afterwards
 const lerp3 = (a: V3 | undefined, b: V3 | undefined, t: number): V3 => { const A = a || [0, 0, 0], B = b || [0, 0, 0]; return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]; };
 
 // open 0 (pinched on the card) -> 1 (released); relax 0..1 settles the hand afterwards; flick is a short index-finger kick at the release
-export function poseFor(open: number, relax: number, flick = 0): Pose {
+export function poseFor(open: number, relax: number, flick = 0, point = 0, limp = 0): Pose {
   const p: Pose = {};
   for (let i = 1; i < NBONES; i++) {
     const n = BONE_NAMES[i];
     const a = lerp3(HOLD[n], OPEN[n], open), b = lerp3(a, RELAX[n], relax);
-    p[n] = b;
+    let v = point > 0 ? lerp3(b, POINT[n], point) : b;
+    p[n] = limp > 0 ? lerp3(v, LIMP[n] || [0, 0, 0], limp) : v;
   }
   if (flick) { const f = p['i1']; p['i1'] = [f[0] + 8 * flick, f[1], f[2]]; }
   return p;
