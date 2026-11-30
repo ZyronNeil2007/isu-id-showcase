@@ -121,7 +121,7 @@ export function sideHands(p: number): HandDraw[] {
     const R = basisFrom(dirW, [0, -1, god ? -0.3 : -0.12], god ? 0.55 : 0.45);
     const HS = god ? 1.12 : 1.28, Rs = m4.mul(R, m4.scale(HS, HS, HS));   // slightly larger so the cuffs stay out of frame
     const tipLocal: V3 = god ? IDX_TIP : LIMP_TIP, tl = m4.point(Rs, tipLocal);
-    const tip: V3 = [c[0] + 0.31 + 0.065 + settle + (god ? 0 : 0.16), c[1] + (god ? 0.06 : -0.02) + sway, c[2] + 0.03];
+    const tip: V3 = [c[0] + 0.31 + 0.065 + settle + (god ? 0 : 0.3), c[1] + (god ? 0.06 : -0.02) + sway, c[2] + 0.03];
     const t = v3.sub(tip, v3.mul(v3.norm(dirW), away));   // withdraw back out along the finger direction
     const M0 = m4.mul(T(v3.sub(t, tl)), Rs);
     const M = god ? M0 : m4.mul(m4.scale(-1, 1, 1), M0);
