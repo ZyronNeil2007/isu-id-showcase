@@ -88,6 +88,8 @@ button,input,textarea{font:inherit;color:inherit}
 .b-title{left:var(--gx);top:max(88px,11vh);margin-top:0;max-width:min(560px,80vw)}
 .b-title h1{margin:0;font-weight:700;font-size:clamp(44px,7.4vw,104px);line-height:.96;letter-spacing:-.02em}
 .b-title .sub{margin:14px 0 0;font-size:clamp(15px,1.6vw,21px);color:var(--hm);font-weight:400}
+/* wide screens: the reaching left hand fills the upper left, so the title sits top right, clear of both hands */
+@media (min-width:701px) and (min-aspect-ratio:1/1){.b-title{left:auto;right:var(--gr);top:max(76px,8.5vh);text-align:right}.b-title h1{font-size:clamp(40px,6.2vw,92px)}}
 .b-side{top:50%;margin-top:-40px;max-width:min(300px,42vw)}
 .b-side.l{left:max(var(--gx),6vw)} .b-side.r{right:max(var(--gr),6vw);text-align:right}
 .b-side .big{margin:0;font-weight:600;font-size:clamp(22px,2.8vw,38px);line-height:1.12;letter-spacing:-.01em}

@@ -99,7 +99,7 @@ export function handAt(p: number): HandState | null {
 }
 
 // ---------------------------------------------------------------- the two reaching hands (mirror images), each with the index finger extended
-const IDX_TIP: V3 = [0.216, 1.775, 0.30];                  // index fingertip in hand space (POINT pose)
+const IDX_TIP: V3 = [0.216, 1.775, 0.30], LIMP_TIP: V3 = [0.21, 1.27, 0.76];                  // index fingertip in hand space (POINT pose)
 const ease3 = (x: number) => easeInOut(clamp(x));
 function basisFrom(dir: V3, zHint: V3, roll: number): M4 {
   const Y = v3.norm(dir); let Z = v3.sub(zHint, v3.mul(Y, v3.dot(zHint, Y))); Z = v3.norm(Z);
@@ -113,21 +113,19 @@ export function sideHands(p: number): HandDraw[] {
   if (retreat >= 1) return [];
   const c = cardPosHover();
   const out: HandDraw[] = [];
+  // After the fresco: the left hand (Adam) is limp, wrist raised, fingers softly curled and drooping; the right hand (God) has a straight index
+  // finger and the other fingers curled under. The left hand is the mirror image of the same hand mesh.
   for (const side of [1, -1] as const) {
-    const lag = side === 1 ? 0 : 0.012, sway = Math.sin(p * 31 + side) * 0.012 * (1 - retreat);
-    const lift = side === 1 ? 0.03 : 0.075;
-    const dirW: V3 = [-1, 0.1 + (side === 1 ? 0 : 0.06), side === 1 ? -0.02 : 0.03];
-    const R = basisFrom(dirW, [0, -1, -0.28 * (side === 1 ? 1 : 0.7)], side === 1 ? 0.16 : -0.06);
-    // right-hand space coordinates; the left hand is the mirror image (mirrored again in world space below)
-    const fin = v3.norm(dirW);
-    const tipW: V3 = [c[0] + 0.31 + 0.065 + settle + lag, c[1] + lift + sway, c[2] + 0.03];
-    const off = v3.mul(v3.mul(fin, -1), away);
-    const t = v3.add(tipW, off);
-    const HS = 1.12, Rs = m4.mul(R, m4.scale(HS, HS, HS));   // slightly larger so the cuffs stay out of frame
-    const tl = m4.point(Rs, IDX_TIP);
+    const god = side === 1, sway = Math.sin(p * 31 + side) * 0.012 * (1 - retreat);
+    const dirW: V3 = god ? [-1, -0.04, -0.03] : [-1, -0.46, 0.02];
+    const R = basisFrom(dirW, [0, -1, god ? -0.3 : -0.12], god ? 0.55 : 0.45);
+    const HS = god ? 1.12 : 1.28, Rs = m4.mul(R, m4.scale(HS, HS, HS));   // slightly larger so the cuffs stay out of frame
+    const tipLocal: V3 = god ? IDX_TIP : LIMP_TIP, tl = m4.point(Rs, tipLocal);
+    const tip: V3 = [c[0] + 0.31 + 0.065 + settle + (god ? 0 : 0.16), c[1] + (god ? 0.06 : -0.02) + sway, c[2] + 0.03];
+    const t = v3.sub(tip, v3.mul(v3.norm(dirW), away));   // withdraw back out along the finger direction
     const M0 = m4.mul(T(v3.sub(t, tl)), Rs);
-    const M = side === 1 ? M0 : m4.mul(m4.scale(-1, 1, 1), M0);
-    out.push({ M, open: 1, relax: 1, flick: 0, point: side === 1 ? 0.92 : 1, skin: SKIN });
+    const M = god ? M0 : m4.mul(m4.scale(-1, 1, 1), M0);
+    out.push({ M, open: 1, relax: 1, flick: 0, point: god ? 1 : 0, limp: god ? 0 : 1, skin: SKIN });
   }
   return out;
 }

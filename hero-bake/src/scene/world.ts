@@ -9,7 +9,7 @@ import { handAttrs } from './handMesh';
 import { skinMatrices, poseFor, setHandUniforms } from './handRig';
 
 export interface CardDraw { M: M4; bend: [number, number]; glow: number; }
-export interface HandDraw { M: M4; open: number; relax: number; flick: number; point?: number; skin: V3; contact?: boolean }
+export interface HandDraw { M: M4; open: number; relax: number; flick: number; point?: number; limp?: number; skin: V3; contact?: boolean }
 export interface Frame {
   w: number; h: number; eye: V3; target: V3; up: V3; fov: number; mood: number; spot: [number, number]; exposure: number;
   lightCenter: V3; lightExtent: number; shadow: boolean;
@@ -127,7 +127,7 @@ export class World {
     let jawM: M4 | null = null;
     if (lan) { const px = GATE_PIVOT[0], py = GATE_PIVOT[1]; jawM = m4.mul(m4.translate(px, py, 0), m4.mul(m4.rotZ(-lan.jaw * 0.75), m4.translate(-px, -py, 0))); }   // spring gate swings inward
     const allHands: HandDraw[] = hand ? [hand, ...(f.hands2 || [])] : (f.hands2 || []);
-    const bonesFor = (h: HandDraw) => skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0), this.bones);
+    const bonesFor = (h: HandDraw) => skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0, h.limp || 0), this.bones);
 
     // ---------- shadow pass
     // the depth texture is sampled by the main pass, so detach it before rendering into it (avoids a feedback loop)
@@ -216,7 +216,7 @@ export class World {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // the hand is laid into the accumulation buffer's depth first, so fingers in front of the card stay in front of its blur
     gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(false, false, false, false);
-    for (const h of (f.hand ? [f.hand, ...(f.hands2 || [])] : (f.hands2 || []))) { skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0), this.bones); const s = this.D.skin; s.use(); s.m('uVP', this.vp); s.m('uModel', h.M); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f, h); g.draw(this.handMesh); }
+    for (const h of (f.hand ? [f.hand, ...(f.hands2 || [])] : (f.hands2 || []))) { skinMatrices(poseFor(h.open, h.relax, h.flick, h.point || 0, h.limp || 0), this.bones); const s = this.D.skin; s.use(); s.m('uVP', this.vp); s.m('uModel', h.M); gl.uniformMatrix4fv(s.l('uBones'), false, this.bones); this.contact(s, f, h); g.draw(this.handMesh); }
     gl.colorMask(true, true, true, true); gl.depthMask(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     const c0 = f.cards[0], K = f.blur!.length; cp.use(); cp.f('uWeight', 1 / K); cp.v2('uBend', c0.bend[0], c0.bend[1]); cp.f('uGlow', c0.glow);

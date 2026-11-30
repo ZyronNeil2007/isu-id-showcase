@@ -14,7 +14,7 @@ const { attrs, idx } = handAttrs(); const mesh = g.mesh(attrs, idx);
 const prog = g.program('skin', SKIN_VS, SKIN_FS);
 const bones = new Float32Array(24 * 16);
 const open = +(q.get('open') || 0), relax = +(q.get('relax') || 0);
-skinMatrices(poseFor(open, relax, 0, +(q.get('point') || 0)), bones);
+skinMatrices(poseFor(open, relax, 0, +(q.get('point') || 0), +(q.get('limp') || 0)), bones);
 const yaw = +(q.get('yaw') || 0) * DEG, pitch = +(q.get('pitch') || 0) * DEG, dist = +(q.get('d') || 5);
 const CIH = { z: [-0.08, -0.022, 0.9966], y: [-0.0018, 0.9998, 0.0219], c: [0.4081, 1.1759, 0.5358] } as any;
 const zc = CIH.z as V3, yc = CIH.y as V3, xc = v3.cross(yc, zc);
