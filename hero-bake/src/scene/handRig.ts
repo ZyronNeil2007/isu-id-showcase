@@ -47,17 +47,12 @@ const K = +((globalThis as any).PT_K ?? _q.get('k') ?? 1);
 const CK = +((globalThis as any).PT_CK ?? _q.get('ck') ?? 1);   // curl of the three resting fingers (gentle: large angles tear the skin)
 const POINT: PoseTable = {
   i1: [-14 * K, 0, 0], i2: [-22 * K, 0, 0], i3: [-20 * K, 0, 0],
-  m1: [15 * CK, 0, 0], m2: [19 * CK, 0, 0], m3: [13 * CK, 0, 0],
-  r1: [19 * CK, 0, 0], r2: [24 * CK, 0, 0], r3: [15 * CK, 0, 0],
-  p1: [0, 0, 0], p2: [0, 0, 0], p3: [0, 0, 0],
   t1: [0, 8, 6], t2: [-2, 0, -4], t3: [-14, 6, 0],
 };
 // Adam's hand: limp, every finger softly curled and drooping, the index only a little less than the rest
 const LIMP: PoseTable = {
   i1: [11, 0, 0], i2: [11, 0, 0], i3: [7, 0, 0],
-  m1: [15, 0, 0], m2: [19, 0, 0], m3: [13, 0, 0],
-  r1: [19, 0, 0], r2: [24, 0, 0], r3: [15, 0, 0],
-  p1: [0, 0, 0], p2: [0, 0, 0], p3: [0, 0, 0],
+  // m/r/p: no extra bend - the sculpt is already gently curled and bending them tears the skin between the fingers
   t1: [0, 6, 4], t2: [-2, 0, -3], t3: [-10, 4, 0],
 };
 const RELAX: PoseTable = {};  // settled afterwards
