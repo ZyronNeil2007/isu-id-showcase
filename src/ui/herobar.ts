@@ -1,6 +1,6 @@
 // Play / pause / replay / skip for the intro. The hero stays scroll-driven: "playing" simply scrolls the page
 // through the Reveal section at a steady pace, so the baked frame sequence and its timing are untouched.
-export const AUTO_SECONDS = 18;                       // length of the auto-played intro
+export const AUTO_SECONDS = 26;                       // length of the auto-played intro
 type State = 'idle' | 'playing' | 'paused';
 
 /** the Reveal section in document coordinates; `end` is the finished "Ready to wear" pose */

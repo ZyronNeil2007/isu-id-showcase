@@ -93,6 +93,9 @@ export class FrameSequence {
     if (idx !== this.cur) { this.cur = idx; this.dirty = true; this.pump(); this.schedule(); }
   }
   get frame() { return this.cur; }
+  get setId() { return this.set; }
+  /** true when the frame for the current progress is loaded (the DOM intro hands over to it only then) */
+  get currentLoaded() { return this.status[this.cur] === 2; }
 
   private schedule() { if (!this.raf && this.visible && this.dirty && !document.hidden) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); }
 

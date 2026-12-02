@@ -107,16 +107,16 @@ function basisFrom(dir: V3, zHint: V3, roll: number): M4 {
   const Zr = v3.add(v3.mul(Z, c), v3.mul(X0, sn)), Xr = v3.cross(Y, Zr);
   return new Float32Array([Xr[0], Xr[1], Xr[2], 0, Y[0], Y[1], Y[2], 0, Zr[0], Zr[1], Zr[2], 0, 0, 0, 0, 1]);
 }
-export function sideHands(p: number): HandDraw[] {
+export function sideHands(p: number, enter = 1, tm = p): HandDraw[] {
   const retreat = ease3(range(p, 0.04, 0.11)), settle = 0.07 * (1 - ease3(range(p, 0, 0.035)));   // complete at p = 0, a last small step toward the card, then withdraw
-  const away = 3.6 * retreat * retreat;
-  if (retreat >= 1) return [];
+  const away = 3.6 * retreat * retreat + 3.6 * (1 - ease3(enter)) * (1 - ease3(enter));          // enter < 1: the hands are still coming in from beyond the frame edges
+  if (retreat >= 1 || enter <= 0 || p >= FLIP_A && enter >= 1 && (globalThis as any).__intro === undefined) return [];
   const c = cardPosHover();
   const out: HandDraw[] = [];
   // After the fresco: the left hand (Adam) is limp, wrist raised, fingers softly curled and drooping; the right hand (God) has a straight index
   // finger and the other fingers curled under. The left hand is the mirror image of the same hand mesh.
   for (const side of [1, -1] as const) {
-    const god = side === 1, sway = Math.sin(p * 31 + side) * 0.012 * (1 - retreat);
+    const god = side === 1, sway = Math.sin(tm * 31 + side) * 0.012 * (1 - retreat);
     const dirW: V3 = god ? [-1, -0.04, -0.03] : [-1, -0.46, 0.02];
     const R = basisFrom(dirW, [0, -1, god ? -0.3 : -0.12], god ? 0.55 : 0.45);
     const HS = god ? 1.12 : 1.28, Rs = m4.mul(R, m4.scale(HS, HS, HS));   // slightly larger so the cuffs stay out of frame
@@ -130,6 +130,14 @@ export function sideHands(p: number): HandDraw[] {
   return out;
 }
 const cardPosHover = (): V3 => heroCardPose(0).pos;
+// V2 intro (baked offline, `window.__intro` = scroll progress of the hero in the page's own units): the ISU seal, not the card, sits between the
+// two hands. The card is absent; the hands come in, point at the seal without touching it, then withdraw before the card appears (HERO.md).
+export const INTRO = { enterA: 0.15, enterB: 0.23, holdA: 0.19, holdB: 0.27, outB: 0.37 };
+export function introHands(P: number): HandDraw[] {
+  const e = range(P, INTRO.enterA, INTRO.enterB);
+  const ps = P < INTRO.holdB ? 0.04 * range(P, INTRO.holdA, INTRO.holdB) : 0.04 + 0.07 * range(P, INTRO.holdB, INTRO.outB);
+  return sideHands(ps, e, P * 1.7);
+}
 
 export interface HudState {
   p: { reveal: number; lanyard: number; identity: number; frontback: number; final: number };
@@ -207,7 +215,8 @@ export class Story {
       let cardM = cardMatrix(heroCardPose(p));
       frame.hand = handAt(p);
       if (p > 0.64) frame.hand = null;
-      frame.hands2 = reduced ? [] : sideHands(p);
+      const intro = (globalThis as any).__intro as number | undefined;
+      frame.hands2 = reduced ? [] : intro !== undefined ? introHands(intro) : sideHands(p);
       if (p < 0.06) cardM = m4.mul(cardM, m4.scale(0.9 + 0.1 * easeOut(range(p, 0, 0.06)), 0.9 + 0.1 * easeOut(range(p, 0, 0.06)), 1));
       // lanyard assembly arrives from above with the clear holder hanging empty
       if (p > 0.49) {
@@ -223,7 +232,7 @@ export class Story {
         cardM = w <= 0 ? cardM : blendM(cardM, seated, w);
       }
       const bend = bendAt(p);
-      frame.cards = [{ M: cardM, bend: [bend, bend * 0.4], glow: 0 }];
+      frame.cards = (globalThis as any).__intro !== undefined ? [] : [{ M: cardM, bend: [bend, bend * 0.4], glow: 0 }];
       hud.cardM = cardM;
       // motion blur on the card in flight
       const speed = v3.len(v3.sub(heroCardPose(p).pos, heroCardPose(Math.max(0, p - 0.004)).pos)) / 0.004;

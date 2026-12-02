@@ -3,13 +3,15 @@ import { GL } from './engine/gl';
 import { World, Textures } from './scene/world';
 import { Story, Inputs, ITEMS } from './story/story';
 import { Hud } from './ui/hud';
-import { A } from './art/assets.generated';
 import { DEFAULT_CARD, CardImages, loadCardImages, loadFonts, makeCanvas, drawFront, drawBack, CARD_W, CARD_H } from './art/cardArt';
 import { Editor, Sides } from './ui/editor';
 import { HeroBar } from './ui/herobar';
 import { toast } from './ui/toast';
 import { clamp } from './engine/math';
 import { FrameSequence, pickSet, SeqState } from './hero/sequence';
+import { HeroIntro, toOld } from './hero/intro';
+import { A } from './art/assets.generated';
+import { MANIFEST } from './hero/manifest.generated';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -121,6 +123,16 @@ async function boot() {
     paintDetails(F.c, B.c, sides); paintFlat(sides);
   });
   setProgress(0.8);
+  // ---- hero V2 intro layers: the seal pieces, the ID shape; the card face is drawn here without its seal (the seal flies in on top)
+  let intro: HeroIntro | null = null;
+  if (!reducedMQ.matches) try {
+    const blank = document.createElement('canvas'); blank.width = blank.height = 2;
+    const fc = makeCanvas(mobile ? 0.6 : 0.8); drawFront(fc.x, { ...im, seal: blank as unknown as HTMLImageElement }, DEFAULT_CARD);
+    const lab = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('seal parts')); i.src = A.cardSealParts; });
+    intro = new HeroIntro($('seq'), { seal: im.seal, labels: lab, face: fc.c, faceW: fc.c.width, faceH: fc.c.height, lowEnd, maskUrl: A.cardSeal });
+  } catch (e) { console.warn('hero intro unavailable', e); }
+  const layoutIntro = () => { if (!intro) return; const m = MANIFEST.sets[seq.setId]; intro.layout(seq.setId, m.w, m.h); };
+  layoutIntro();
   (window as any).__isu = { sections, hud, seq, last: null, gfx: null, editor: ed, state: () => ({ gl: glState, fallback: fallbackOn }) };   // also read by tools/test_hero.py
 
   /** No 3D: show the flat page, and move the editor next to the cards so the ID can still be customised. */
@@ -174,7 +186,7 @@ async function boot() {
   };
 
   // ---- layout / input
-  const onResize = () => { vw = innerWidth; vh = innerHeight; measure(); if (seqStarted) seq.resize(vw, vh, devicePixelRatio || 1); if (glState === 'ready') resizeGL(); wake(); };
+  const onResize = () => { vw = innerWidth; vh = innerHeight; measure(); if (seqStarted) seq.resize(vw, vh, devicePixelRatio || 1); layoutIntro(); if (glState === 'ready') resizeGL(); wake(); };
   addEventListener('resize', onResize); addEventListener('orientationchange', () => setTimeout(onResize, 200));
   new ResizeObserver(() => { measure(); wake(); }).observe(document.body);
   document.fonts.ready.then(() => { measure(); wake(); });
@@ -200,7 +212,7 @@ async function boot() {
     const p = clamp((sm - rev.top) / Math.max(1, rev.h));
     setPb(sm);
     // warm the 3D engine up as the toss finishes (or at once when the page opens further down)
-    if (glState === 'idle' && (p > 0.55 || sm >= lan.top - vh * 0.5)) void bootGL();
+    if (glState === 'idle' && (toOld(p) > 0.55 || sm >= lan.top - vh * 0.5)) void bootGL();
 
     if (sm < lan.top || glState !== 'ready') {
       // ------------------------------------------------ HERO: image sequence, no WebGL
@@ -208,8 +220,8 @@ async function boot() {
       heroBar.update(sm < lan.top, p);
       // jumped past the hero before the 3D engine is ready: bring the loader back if it takes a while
       if (loaderDone && inGL() && glState !== 'ready' && !loaderTimer) loaderTimer = window.setTimeout(() => { loaderTimer = 0; if (inGL() && glState !== 'ready') { loaderDone = false; $('loader').classList.remove('done'); } }, 700);
-      const hp = reduced ? (p < 0.4 ? 0 : 1) : p;                  // reduced motion: title, then the finished presentation
-      if (!reduced) seq.setProgress(p);
+      const hp = reduced ? (p < 0.4 ? 0 : 1) : p < 0.14 ? 0 : toOld(p) < 0.05 ? 0.05 : toOld(p);   // reduced motion: title, then the finished presentation; V2: the title stays through the seal assembly
+      if (!reduced) { seq.setProgress(p); intro?.update(p, seq.currentLoaded); }
       if (hp !== heroP) { heroP = hp; hud.updateHero(hp); }
       (window as any).__isu.last = (window as any).__isu.last || { frame: null, hud: null };
       return sm !== target;
