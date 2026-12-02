@@ -34,13 +34,27 @@ button,input,textarea{font:inherit;color:inherit}
 @media (max-aspect-ratio:9/10){#seqStatic{background-image:url(__STATIC_P__)}}
 .seq-fail #seqStatic,.reduced #seqStatic{opacity:1}
 .seq-fail #seqc,.reduced #seqc{display:none}
+/* hero V2 intro layers (src/hero/intro.ts): the seal pieces, the ID shape and the halo sit on top of the frame sequence */
+#intro{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.seq-fail #intro,.reduced #intro{display:none}
+#intro .iRig{position:absolute;left:0;top:0;width:512px;height:512px;transform-origin:50% 50%;will-change:transform}
+#intro .iPiece{position:absolute;will-change:transform,opacity;opacity:0}
+#intro .iGlint{position:absolute;inset:0;opacity:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.85) 50%,transparent 65%) 0 0/300% 100%;-webkit-mask-size:100% 100%;mask-size:100% 100%}
+#intro .iGlow{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(circle,rgba(247,208,0,.32),rgba(247,208,0,.1) 42%,transparent 68%);opacity:0}
+#intro .iShade{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(ellipse,rgba(40,34,20,.45),transparent 70%);opacity:0}
+#intro .iMote{position:absolute;left:0;top:0;width:5px;height:5px;margin:-2px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(247,208,0,.5) 55%,transparent 70%);opacity:0}
+#intro .iGroup{position:absolute;transform-origin:0 0}
+#intro .iGroup>*{position:absolute}
+#intro .iUnder{background:#fff;box-shadow:0 22px 46px rgba(60,48,20,.3),0 3px 8px rgba(60,48,20,.18);opacity:0}
+#intro .iPlate{background:#fbfbf8;box-shadow:inset 0 0 0 1px rgba(0,100,57,.18)}
+#intro .iFace{visibility:hidden}
 /* the 3D scenes (lanyard tour onward) fade in over the last hero frame, which is the same pose */
 #gl{background:#0a1a10;opacity:0;transition:opacity .35s ease-out}
 .gl-on #gl{opacity:1}
 .gl-on #seq{visibility:hidden;transition:visibility 0s .4s}
 #story{position:relative;z-index:1;pointer-events:none}
 .scene{position:relative;width:100%}
-#reveal{height:620vh} #lanyard{height:820vh} #identity{height:900vh} #frontback{height:380vh} #final{height:260vh}
+#reveal{height:920vh} #lanyard{height:820vh} #identity{height:900vh} #frontback{height:380vh} #final{height:260vh}
 .sheet{pointer-events:auto;position:relative;z-index:5;background:var(--page);color:var(--ink);padding:clamp(72px,12vh,140px) var(--gr) clamp(72px,12vh,140px) var(--gx)}
 .wrap{max-width:1180px;margin:0 auto}
 

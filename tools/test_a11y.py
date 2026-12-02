@@ -23,7 +23,7 @@ async def main():
         await pg.goto(BASE+'/index.html'); await pg.wait_for_function("document.documentElement.classList.contains('ready')",timeout=90000)
         R.ok('herobar visible in hero', await pg.is_visible('#hbPlay') and await pg.is_visible('#hbSkip'))
         R.ok('initial label', await pg.inner_text('#hbPlay')=='Play intro')
-        await pg.click('#hbPlay'); await pg.wait_for_timeout(1500)
+        await pg.click('#hbPlay'); await pg.wait_for_timeout(5500)
         y1=await pg.evaluate('scrollY'); R.ok('play scrolls the hero', y1>200, str(y1)); R.ok('label -> Pause', await pg.inner_text('#hbPlay')=='Pause')
         f1=await pg.evaluate('__isu.seq.frame'); R.ok('frame sequence advances', f1>0, str(f1))
         await pg.click('#hbPlay'); await pg.wait_for_timeout(300); y2=await pg.evaluate('scrollY'); await pg.wait_for_timeout(700); y3=await pg.evaluate('scrollY')

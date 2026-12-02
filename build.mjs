@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync } from 'node:fs';
 import { build } from 'esbuild';
 const uri = (p, m) => `data:${m};base64,` + readFileSync(new URL(p, import.meta.url)).toString('base64');
 const A = {
-  cardSeal: uri('assets/raw/seal.png', 'image/png'), cardWordmark: uri('assets/raw/wordmark.png', 'image/png'), cardPhoto: uri('assets/raw/photo.png', 'image/png'),
+  cardSeal: uri('assets/raw/seal.png', 'image/png'), cardSealParts: uri('assets/raw/seal_parts.png', 'image/png'), cardWordmark: uri('assets/raw/wordmark.png', 'image/png'), cardPhoto: uri('assets/raw/photo.png', 'image/png'),
   cardQr: uri('assets/raw/qr.png', 'image/png'), cardSignature: uri('assets/raw/signature.png', 'image/png'),
   poppins400: uri('assets/raw/poppins-400.woff2', 'font/woff2'), poppins600: uri('assets/raw/poppins-600.woff2', 'font/woff2'), poppins700: uri('assets/raw/poppins-700.woff2', 'font/woff2'),
 };
