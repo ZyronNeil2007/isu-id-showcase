@@ -2,7 +2,6 @@
 
 An unofficial, interactive 3D showcase of an Isabela State University (ISU) student ID card and lanyard. The page presents the ID through a cinematic, scroll-driven experience and includes an editor for customizing the sample card details.
 
-> **Unofficial concept project.** This is not an official Isabela State University website, student portal, or ID issuance system. It is a visual demonstration only.
 
 ## Features
 
