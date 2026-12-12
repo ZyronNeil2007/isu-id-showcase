@@ -35,10 +35,10 @@ export class Hud {
   }
 
   /** hero beats (no 3D): same caption windows as before, driven by scroll progress only; also clears every other section's overlay */
-  updateHero(p: number) {
+  updateHero(p: number, mood = 0) {
     const h: HudState = { p: { reveal: p, lanyard: 0, identity: 0, frontback: 0, final: 0 }, section: 'reveal', stop: -1, stopT: 0, item: -1, itemT: 0, cardM: m4.ident(), cardM2: null, lanM: null, jaw: 0, showEdit: 0, flipB: 0, words: -1, path: null as unknown as HudState['path'], hold: 0, pLocal: p };
     this.setSheetCover(false);
-    this.update(h, null as unknown as Frame, innerWidth, innerHeight, 0, 0);
+    this.update(h, null as unknown as Frame, innerWidth, innerHeight, 0, mood);
   }
 
   setSheetCover(off: boolean) { if (off !== this.sheetOff) { this.sheetOff = off; this.root.classList.toggle('off', off); this.lines.style.display = off ? 'none' : ''; } }

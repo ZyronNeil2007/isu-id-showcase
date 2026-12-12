@@ -61,19 +61,41 @@ m=L==5; op2=ndi.binary_opening(m,structure=np.ones((3,3)),iterations=2); L[m&~op
 m=L==4; l,n=ndi.label(m,structure=np.ones((3,3))); sz=ndi.sum(m,l,range(1,n+1))
 for i,s_ in enumerate(sz,1):
     if s_<25: L[l==i]=3
+# ---- V2 refinement: split the centre into the documented components the artwork allows
+b5=L==5
+dgreen=(G>R+30)&(G>B+8)&(R<95)&(G<150)&b5
+lab_,n_=ndi.label(dgreen,structure=np.ones((3,3))); szs=ndi.sum(dgreen,lab_,range(1,n_+1)); sh_out=lab_==(1+int(np.argmax(szs)))
+shield=ndi.binary_fill_holes(ndi.binary_closing(sh_out,structure=np.ones((3,3)),iterations=2))&b5
+brightleaf=(G>R+50)&(G>B+50)&(G>120)               # lighter green of the sprout
+leafbox=(xx>232)&(xx<284)&(yy>226)&(yy<300)
+stem=(R>90)&(R<190)&(G>50)&(G<130)&(B<80)&(xx>245)&(xx<268)&(yy>270)&(yy<300)
+leaf=shield&leafbox&((brightleaf)|stem|((R<80)&(G<90)&(B<80)))
+leaf=ndi.binary_dilation(leaf,iterations=1)&shield&leafbox&~((yy>=284)&~stem&~brightleaf)
+land=shield&(yy>=284)&~leaf
+coat=shield&~leaf&~land
+bookpix=b5&~shield
+L[b5]=5; L[coat]=9; L[land]=10; L[leaf]=11; L[bookpix]=5
+# torch: flame (red) vs body (navy)
+t4=L==4; flame=ndi.binary_dilation(t4&red,iterations=2)&t4; L[t4]=13; L[flame]=4
+# gear vs technology element (nodes + wire)
+g6=L==6; tech=ndi.binary_dilation(g6&(nodes|lines|(red&(yy>368))),iterations=1)&g6&(yy>366); L[g6]=6; L[tech]=12
+# laurel leaves: connected pieces of each sprig, numbered 20.. (left) and 40.. (right)
+for base,k in ((20,7),(40,8)):
+    m=L==k; l,n=ndi.label(m,structure=np.ones((3,3))); sz=ndi.sum(m,l,range(1,n+1)); order=np.argsort(-sz)
+    print('laurel',k,'components',n,sorted(sz.astype(int).tolist(),reverse=True)[:12])
 # any alpha pixel left unlabeled?
-print('unlabeled',(op&(L==0)).sum(),'counts',{k:int((L==k).sum()) for k in range(1,9)})
+print('unlabeled',(op&(L==0)).sum(),'counts',{k:int((L==k).sum()) for k in range(1,14)})
 Image.fromarray(L,'L').save('labels.png',optimize=True)
 import os; print('labels.png bytes',os.path.getsize('labels.png'))
 # preview: colour-coded
-pal=np.array([[0,0,0],[255,0,255],[0,200,255],[255,255,0],[255,0,0],[0,255,0],[0,0,255],[255,128,0],[128,0,255]],np.uint8)
+pal=np.zeros((256,3),np.uint8); rs=np.random.default_rng(3); pal[:]=rs.integers(40,255,(256,3)); pal[0]=0
 Image.fromarray(pal[L]).save('labels_vis.png')
 # bboxes
 bb={}
-for k in range(1,9):
+for k in sorted(set(np.unique(L).tolist())-{0}):
     ys,xs=np.where(L==k); bb[k]=[int(xs.min()),int(ys.min()),int(xs.max())+1,int(ys.max())+1]
 print(bb); json.dump(bb,open('bbox.json','w'))
 # recomposition check (partition): union of labels == alpha>0
 rec=np.zeros_like(im); 
-for k in range(1,9): rec[L==k]=im[L==k]
+for k in sorted(set(np.unique(L).tolist())-{0}): rec[L==k]=im[L==k]
 print('recompose exact',bool((rec==im*(op[...,None])).all()))

@@ -123,5 +123,6 @@ The 20 × 50 end-piece was too long compared with the mockup crop (buckle → sh
 - Scroll 0 shows two reaching hands with the card floating between the fingertips; on scroll the hands withdraw, the card flips, and the existing hand catches and tosses it (catch/toss unchanged). 67 frames per set (was 60). Title moved to the top of the frame and fades earlier.
 
 ## Hero V2: the ISU identity reveal
-- Seal assembles from 8 pieces on scroll, sits between the two hands, then transforms into the ID; the flip / catch / toss / lanyard are unchanged.
-- Hero section 620vh -> 920vh; new frames (card-free intro), `src/hero/intro.ts`, `tools/test_intro.py`.
+- Cinematic mechanical assembly of the seal on a dark stage (6 phases, per-component motion, camera, markings, torch light, final lock and light sweep), then the Creation of Adam with the seal, then the seal becomes the ID; the flip / catch / toss / lanyard are unchanged.
+- Seal cut into 20+ pieces following the documented anatomy (Book, Coat of Arms, Landscapes, Leaf, Gear, Technology Element, Torch, Flame, Laurel sections, rope and ray segments).
+- Hero section 620vh -> 1120vh; new frames (card-free intro), `src/hero/intro.ts`, `tools/test_intro.py`.

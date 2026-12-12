@@ -9,7 +9,7 @@ import { HeroBar } from './ui/herobar';
 import { toast } from './ui/toast';
 import { clamp } from './engine/math';
 import { FrameSequence, pickSet, SeqState } from './hero/sequence';
-import { HeroIntro, toOld } from './hero/intro';
+import { HeroIntro, toOld, darkness, S1 as HERO_S1, HAND as HERO_HAND } from './hero/intro';
 import { A } from './art/assets.generated';
 import { MANIFEST } from './hero/manifest.generated';
 
@@ -197,7 +197,7 @@ async function boot() {
   addEventListener('scroll', () => wake(), { passive: true });
 
   // ---- loop: event-driven in the hero (one rAF per scroll change), continuous only while the 3D scenes are live
-  let last = performance.now(), time = 0, slow = 0, fast = 0, raf = 0, heroP = -1;
+  let last = performance.now(), time = 0, slow = 0, fast = 0, raf = 0, heroP = -1, heroDk = -1;
   const wake = () => { if (!raf && !fallbackOn) raf = requestAnimationFrame(tick); };
   const setGL = (on: boolean) => { if (on !== glOn) { glOn = on; root.classList.toggle('gl-on', on); } };
   const run = (now: number, forced?: { sy: number; time: number }): boolean => {
@@ -220,9 +220,10 @@ async function boot() {
       heroBar.update(sm < lan.top, p);
       // jumped past the hero before the 3D engine is ready: bring the loader back if it takes a while
       if (loaderDone && inGL() && glState !== 'ready' && !loaderTimer) loaderTimer = window.setTimeout(() => { loaderTimer = 0; if (inGL() && glState !== 'ready') { loaderDone = false; $('loader').classList.remove('done'); } }, 700);
-      const hp = reduced ? (p < 0.4 ? 0 : 1) : p < 0.14 ? 0 : toOld(p) < 0.05 ? 0.05 : toOld(p);   // reduced motion: title, then the finished presentation; V2: the title stays through the seal assembly
+      const hp = reduced ? (p < 0.4 ? 0 : 1) : p < HERO_S1 ? 0 : toOld(p) < 0.045 ? 0.045 * Math.min(1, (p - HERO_S1) / (HERO_HAND - HERO_S1)) : toOld(p);   // reduced motion: title, then the finished presentation; V2: the title stays through the seal assembly
       if (!reduced) { seq.setProgress(p); intro?.update(p, seq.currentLoaded); }
-      if (hp !== heroP) { heroP = hp; hud.updateHero(hp); }
+      const dk = reduced || !intro ? 0 : darkness(p);
+      if (hp !== heroP || dk !== heroDk) { heroP = hp; heroDk = dk; hud.updateHero(hp, dk); document.documentElement.classList.toggle('introDark', dk > 0.5); }
       (window as any).__isu.last = (window as any).__isu.last || { frame: null, hud: null };
       return sm !== target;
     }

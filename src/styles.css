@@ -34,15 +34,27 @@ button,input,textarea{font:inherit;color:inherit}
 @media (max-aspect-ratio:9/10){#seqStatic{background-image:url(__STATIC_P__)}}
 .seq-fail #seqStatic,.reduced #seqStatic{opacity:1}
 .seq-fail #seqc,.reduced #seqc{display:none}
-/* hero V2 intro layers (src/hero/intro.ts): the seal pieces, the ID shape and the halo sit on top of the frame sequence */
+/* hero V2 intro layers (src/hero/intro.ts): the dark assembly space, the seal's parts, the ID shape and the halo sit on top of the frame sequence */
 #intro{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .seq-fail #intro,.reduced #intro{display:none}
+#intro .iVeil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#0f2519 0%,#08130d 52%,#030705 100%)}
+#intro .iFar,#intro .iCam{position:absolute;inset:0;transform-origin:0 0}
+#intro .iBeam{position:absolute;transform-origin:50% 0;background:linear-gradient(90deg,transparent,rgba(247,226,150,.12) 40%,rgba(255,244,205,.2) 50%,rgba(247,226,150,.12) 60%,transparent);opacity:0}
+#intro .iPool{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(247,208,0,.16),rgba(0,100,57,.34) 36%,transparent 70%);opacity:0}
 #intro .iRig{position:absolute;left:0;top:0;width:512px;height:512px;transform-origin:50% 50%;will-change:transform}
-#intro .iPiece{position:absolute;will-change:transform,opacity;opacity:0}
-#intro .iGlint{position:absolute;inset:0;opacity:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.85) 50%,transparent 65%) 0 0/300% 100%;-webkit-mask-size:100% 100%;mask-size:100% 100%}
+#intro .iGrp{position:absolute;left:0;top:0;width:512px;height:512px;transform-origin:256px 256px}
+#intro .iPiece{position:absolute;opacity:0}
+#intro .iTech{position:absolute;left:-192px;top:-192px;width:896px;height:896px;overflow:visible}
+#intro .iTech .ln{fill:none;stroke:rgba(247,208,0,.6);stroke-width:1.5}
+#intro .iTech .thin{stroke:rgba(247,208,0,.38);stroke-width:.9}
+#intro .iTech .fill{fill:#F7D000;stroke:none}
+#intro .iFlame{position:absolute;border-radius:50%;background:radial-gradient(ellipse,rgba(255,206,120,.62),rgba(255,130,40,.2) 45%,transparent 70%);opacity:0}
+#intro .iVig{position:absolute;left:0;top:0;width:512px;height:512px;border-radius:50%;background:radial-gradient(circle at 50% 33%,transparent 12%,rgba(0,0,0,.62) 62%);opacity:0}
+#intro .iGlint{position:absolute;inset:0;opacity:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.7) 50%,transparent 60%) 0 0/300% 100%;-webkit-mask-size:100% 100%;mask-size:100% 100%}
 #intro .iGlow{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(circle,rgba(247,208,0,.32),rgba(247,208,0,.1) 42%,transparent 68%);opacity:0}
 #intro .iShade{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(ellipse,rgba(40,34,20,.45),transparent 70%);opacity:0}
 #intro .iMote{position:absolute;left:0;top:0;width:5px;height:5px;margin:-2px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(247,208,0,.5) 55%,transparent 70%);opacity:0}
+.introDark .beat.b-title{opacity:0!important}
 #intro .iGroup{position:absolute;transform-origin:0 0}
 #intro .iGroup>*{position:absolute}
 #intro .iUnder{background:#fff;box-shadow:0 22px 46px rgba(60,48,20,.3),0 3px 8px rgba(60,48,20,.18);opacity:0}
@@ -54,7 +66,7 @@ button,input,textarea{font:inherit;color:inherit}
 .gl-on #seq{visibility:hidden;transition:visibility 0s .4s}
 #story{position:relative;z-index:1;pointer-events:none}
 .scene{position:relative;width:100%}
-#reveal{height:920vh} #lanyard{height:820vh} #identity{height:900vh} #frontback{height:380vh} #final{height:260vh}
+#reveal{height:1120vh} #lanyard{height:820vh} #identity{height:900vh} #frontback{height:380vh} #final{height:260vh}
 .sheet{pointer-events:auto;position:relative;z-index:5;background:var(--page);color:var(--ink);padding:clamp(72px,12vh,140px) var(--gr) clamp(72px,12vh,140px) var(--gx)}
 .wrap{max-width:1180px;margin:0 auto}
 
